@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { toast } from "sonner";
 import { Upload, X, Loader2, ImageIcon } from "lucide-react";
 import { createClient } from "@hustlers-hive/shared/supabase/client";
 
@@ -17,7 +18,6 @@ export function ImageUpload({
   onUpload: (path: string) => void;
 }) {
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -25,15 +25,13 @@ export function ImageUpload({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setError(null);
-
     if (!ALLOWED_TYPES.includes(file.type)) {
-      setError("Only JPEG, PNG, WebP, and GIF images are allowed.");
+      toast.error("Only JPEG, PNG, WebP, and GIF images are allowed.");
       return;
     }
 
     if (file.size > MAX_SIZE) {
-      setError("File size must be under 10 MB.");
+      toast.error("File size must be under 10 MB.");
       return;
     }
 
@@ -51,14 +49,15 @@ export function ImageUpload({
         .upload(path, file, { cacheControl: "3600", upsert: false });
 
       if (uploadError) {
-        setError(uploadError.message);
+        toast.error(uploadError.message);
         setPreview(null);
         return;
       }
 
+      toast.success("Image uploaded");
       onUpload(path);
     } catch {
-      setError("Upload failed. Please try again.");
+      toast.error("Upload failed. Please try again.");
       setPreview(null);
     } finally {
       setUploading(false);
@@ -77,7 +76,7 @@ export function ImageUpload({
     <div>
       {displayPath ? (
         <div className="relative inline-block">
-          <div className="h-32 w-48 overflow-hidden rounded-lg border border-white/10 bg-white/5">
+          <div className="h-32 w-48 overflow-hidden rounded-lg border border-brand-border bg-brand-surface">
             {preview ? (
               <img
                 src={preview}
@@ -86,25 +85,25 @@ export function ImageUpload({
               />
             ) : (
               <div className="flex h-full items-center justify-center">
-                <ImageIcon className="h-8 w-8 text-gray-600" />
+                <ImageIcon className="h-8 w-8 text-brand-muted" />
               </div>
             )}
           </div>
           <button
             type="button"
             onClick={handleRemove}
-            className="absolute -right-2 -top-2 rounded-full bg-red-500 p-1 text-white hover:bg-red-400"
+            className="absolute -right-2 -top-2 rounded-full bg-brand-error p-1 text-white hover:bg-brand-error/80"
           >
             <X className="h-3 w-3" />
           </button>
           {currentPath && (
-            <p className="mt-1 max-w-[12rem] truncate text-xs text-gray-500">
+            <p className="mt-1 max-w-[12rem] truncate text-xs text-brand-muted">
               {currentPath}
             </p>
           )}
         </div>
       ) : (
-        <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-white/10 bg-white/[0.02] px-4 py-6 text-sm text-gray-500 transition-colors hover:border-cyan-400/30 hover:text-gray-400">
+        <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-brand-border bg-brand-bg px-4 py-6 text-sm text-brand-muted transition-colors hover:border-brand-cyan/30 hover:text-brand-text">
           {uploading ? (
             <Loader2 className="h-5 w-5 animate-spin" />
           ) : (
@@ -120,10 +119,6 @@ export function ImageUpload({
             disabled={uploading}
           />
         </label>
-      )}
-
-      {error && (
-        <p className="mt-1 text-xs text-red-400">{error}</p>
       )}
     </div>
   );

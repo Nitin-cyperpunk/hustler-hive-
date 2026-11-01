@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { ArrowLeft, Save } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,6 @@ interface EventOption {
 export function NewPostForm({ events }: { events: EventOption[] }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
   const [eventId, setEventId] = useState<string>("");
 
@@ -48,8 +48,6 @@ export function NewPostForm({ events }: { events: EventOption[] }) {
   }
 
   function handleSubmit(formData: FormData) {
-    setError(null);
-
     // Remove any existing platform entries and add selected ones
     formData.delete("platform");
     for (const p of selectedPlatforms) {
@@ -66,8 +64,9 @@ export function NewPostForm({ events }: { events: EventOption[] }) {
     startTransition(async () => {
       const result = await createPost(formData);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
+        toast.success("Post created");
         router.push("/social-media");
       }
     });
@@ -81,12 +80,6 @@ export function NewPostForm({ events }: { events: EventOption[] }) {
           Back to Social Media
         </Link>
       </Button>
-
-      {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {error}
-        </div>
-      )}
 
       <Card>
         <CardHeader>

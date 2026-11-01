@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,16 +26,14 @@ interface Props {
 export function ExpenseForm({ events }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
   function handleSubmit(formData: FormData, submitNow: boolean) {
-    setError(null);
     formData.set("submit_now", submitNow ? "true" : "false");
     startTransition(async () => {
       const result = await createExpense(formData);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
+        toast.success(submitNow ? "Expense submitted for approval" : "Expense saved as draft");
         router.push("/finance");
         router.refresh();
       }
@@ -56,12 +55,6 @@ export function ExpenseForm({ events }: Props) {
           </p>
         </div>
       </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {error}
-        </div>
-      )}
 
       <Card>
         <CardContent className="pt-6">

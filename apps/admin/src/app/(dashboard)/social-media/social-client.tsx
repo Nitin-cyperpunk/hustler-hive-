@@ -68,6 +68,7 @@ import {
   markPublished,
   deletePost,
 } from "./actions";
+import { toast } from "sonner";
 
 interface SocialPost {
   id: string;
@@ -126,7 +127,6 @@ export function SocialClient({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [platformFilter, setPlatformFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -159,48 +159,46 @@ export function SocialClient({
     );
 
   function handleSubmitForReview(id: string) {
-    setError(null);
     startTransition(async () => {
       const result = await submitForReview(id);
-      if (result.error) setError(result.error);
-      else router.refresh();
+      if (result.error) toast.error(result.error);
+      else { router.refresh(); toast.success("Submitted for review"); }
     });
   }
 
   function handleApprove(id: string) {
-    setError(null);
     startTransition(async () => {
       const result = await approvePost(id);
-      if (result.error) setError(result.error);
-      else router.refresh();
+      if (result.error) toast.error(result.error);
+      else { router.refresh(); toast.success("Post approved"); }
     });
   }
 
   function handleMarkPublished() {
     if (!publishTarget) return;
-    setError(null);
     startTransition(async () => {
       const result = await markPublished(publishTarget.id, publishUrl);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
         setPublishTarget(null);
         setPublishUrl("");
         router.refresh();
+        toast.success("Post marked as published");
       }
     });
   }
 
   function handleDelete() {
     if (!deleteTarget) return;
-    setError(null);
     startTransition(async () => {
       const result = await deletePost(deleteTarget.id);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
         setDeleteTarget(null);
         router.refresh();
+        toast.success("Post deleted");
       }
     });
   }
@@ -318,7 +316,6 @@ export function SocialClient({
                             onClick={() => {
                               setPublishTarget(post);
                               setPublishUrl("");
-                              setError(null);
                             }}
                           >
                             <Globe className="mr-2 h-4 w-4" />
@@ -343,7 +340,6 @@ export function SocialClient({
                             <DropdownMenuItem
                               onClick={() => {
                                 setDeleteTarget(post);
-                                setError(null);
                               }}
                               className="text-red-400"
                             >
@@ -385,12 +381,6 @@ export function SocialClient({
           </Button>
         )}
       </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {error}
-        </div>
-      )}
 
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row">

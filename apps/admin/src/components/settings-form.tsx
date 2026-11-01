@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, AlertCircle, Check } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { updateSettings } from "@/app/(dashboard)/settings/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,46 +24,27 @@ export function SettingsForm({
 }: {
   content: Record<string, unknown>;
 }) {
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const social = (content.social_links ?? {}) as SocialLinks;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(null);
-    setSuccess(false);
     setLoading(true);
 
     const formData = new FormData(e.currentTarget);
     const result = await updateSettings(formData);
 
     if (result?.error) {
-      setError(result.error);
+      toast.error(result.error);
     } else {
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 3000);
+      toast.success("Settings saved");
     }
     setLoading(false);
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl">
-      {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-brand-error/20 bg-brand-error/5 px-3 py-2.5 text-sm text-brand-error">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          {error}
-        </div>
-      )}
-
-      {success && (
-        <div className="flex items-center gap-2 rounded-lg border border-brand-success/20 bg-brand-success/5 px-3 py-2.5 text-sm text-brand-success">
-          <Check className="h-4 w-4" />
-          Settings saved.
-        </div>
-      )}
-
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">SEO</CardTitle>

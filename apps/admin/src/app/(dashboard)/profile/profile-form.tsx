@@ -16,6 +16,7 @@ import {
   Instagram,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,8 +55,6 @@ export function ProfileForm({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(
     profile?.avatarUrl ?? null
   );
@@ -71,12 +70,12 @@ export function ProfileForm({
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      setError("Avatar file too large (max 5 MB).");
+      toast.error("Avatar file too large (max 5 MB).");
       return;
     }
 
     if (!file.type.startsWith("image/")) {
-      setError("Only image files are allowed.");
+      toast.error("Only image files are allowed.");
       return;
     }
 
@@ -89,7 +88,6 @@ export function ProfileForm({
 
     // Upload
     setIsUploading(true);
-    setError(null);
     const formData = new FormData();
     formData.append("avatar", file);
 
@@ -97,7 +95,7 @@ export function ProfileForm({
       const result = await uploadAvatar(formData);
       setIsUploading(false);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else if (result.avatarUrl) {
         setAvatarPreview(result.avatarUrl);
       }
@@ -105,20 +103,16 @@ export function ProfileForm({
   }
 
   function handleSubmit(formData: FormData) {
-    setError(null);
-    setSuccess(false);
-
     // Append the switch value since it's not a regular form field
     formData.set("public_profile", publicProfile ? "on" : "");
 
     startTransition(async () => {
       const result = await updateProfile(formData);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
-        setSuccess(true);
         router.refresh();
-        setTimeout(() => setSuccess(false), 3000);
+        toast.success("Profile updated");
       }
     });
   }
@@ -153,18 +147,6 @@ export function ProfileForm({
           </Badge>
         )}
       </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {error}
-        </div>
-      )}
-
-      {success && (
-        <div className="rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-400">
-          Profile updated successfully.
-        </div>
-      )}
 
       {/* Basic Info */}
       <Card>

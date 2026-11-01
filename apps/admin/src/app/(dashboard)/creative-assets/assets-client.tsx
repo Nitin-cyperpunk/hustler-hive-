@@ -58,6 +58,7 @@ import {
   reviewAsset,
   deleteAsset,
 } from "./actions";
+import { toast } from "sonner";
 
 interface Asset {
   id: string;
@@ -116,8 +117,6 @@ export function AssetsClient({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [eventFilter, setEventFilter] = useState("all");
@@ -154,9 +153,6 @@ export function AssetsClient({
   }
 
   function handleUpload(formData: FormData) {
-    setError(null);
-    setSuccess(null);
-
     if (selectedFile) {
       formData.set("file", selectedFile);
     }
@@ -170,47 +166,44 @@ export function AssetsClient({
     startTransition(async () => {
       const result = await uploadAsset(formData);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
         setUploadOpen(false);
         setSelectedFile(null);
         setFilePreview(null);
         setUploadEventId("");
-        setSuccess("Asset uploaded successfully.");
         router.refresh();
-        setTimeout(() => setSuccess(null), 3000);
+        toast.success("Asset uploaded successfully");
       }
     });
   }
 
   function handleSubmitForReview(id: string) {
-    setError(null);
     startTransition(async () => {
       const result = await submitForReview(id);
-      if (result.error) setError(result.error);
-      else router.refresh();
+      if (result.error) toast.error(result.error);
+      else { router.refresh(); toast.success("Submitted for review"); }
     });
   }
 
   function handleReview(id: string, decision: "approved" | "rejected") {
-    setError(null);
     startTransition(async () => {
       const result = await reviewAsset(id, decision);
-      if (result.error) setError(result.error);
-      else router.refresh();
+      if (result.error) toast.error(result.error);
+      else { router.refresh(); toast.success(`Asset ${decision}`); }
     });
   }
 
   function handleDelete() {
     if (!deleteTarget) return;
-    setError(null);
     startTransition(async () => {
       const result = await deleteAsset(deleteTarget.id);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
         setDeleteTarget(null);
         router.refresh();
+        toast.success("Asset deleted");
       }
     });
   }
@@ -231,7 +224,6 @@ export function AssetsClient({
           <Button
             onClick={() => {
               setUploadOpen(true);
-              setError(null);
               setSelectedFile(null);
               setFilePreview(null);
               setUploadEventId("");
@@ -242,18 +234,6 @@ export function AssetsClient({
           </Button>
         )}
       </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {error}
-        </div>
-      )}
-
-      {success && (
-        <div className="rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-400">
-          {success}
-        </div>
-      )}
 
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -321,7 +301,6 @@ export function AssetsClient({
                 className="mt-2"
                 onClick={() => {
                   setUploadOpen(true);
-                  setError(null);
                 }}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -405,7 +384,6 @@ export function AssetsClient({
                           <DropdownMenuItem
                             onClick={() => {
                               setDeleteTarget(asset);
-                              setError(null);
                             }}
                             className="text-red-400"
                           >

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Upload, Trash2, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { createClient } from "@hustlers-hive/shared/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,21 +53,18 @@ export function GalleryManager({
   events: { id: string; title: string }[];
 }) {
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setError(null);
-
     if (!ALLOWED_TYPES.includes(file.type)) {
-      setError("Only JPEG, PNG, WebP, and GIF images are allowed.");
+      toast.error("Only JPEG, PNG, WebP, and GIF images are allowed.");
       return;
     }
 
     if (file.size > 10 * 1024 * 1024) {
-      setError("File size must be under 10 MB.");
+      toast.error("File size must be under 10 MB.");
       return;
     }
 
@@ -82,14 +80,15 @@ export function GalleryManager({
         .upload(path, file, { cacheControl: "3600", upsert: false });
 
       if (uploadError) {
-        setError(uploadError.message);
+        toast.error(uploadError.message);
         return;
       }
 
       const result = await uploadGalleryImage(path);
-      if (result?.error) setError(result.error);
+      if (result?.error) toast.error(result.error);
+      else toast.success("Image uploaded");
     } catch {
-      setError("Upload failed.");
+      toast.error("Upload failed.");
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -113,12 +112,6 @@ export function GalleryManager({
           disabled={uploading}
         />
       </label>
-
-      {error && (
-        <div className="rounded-lg border border-brand-error/20 bg-brand-error/5 px-3 py-2.5 text-sm text-brand-error">
-          {error}
-        </div>
-      )}
 
       {initialImages.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

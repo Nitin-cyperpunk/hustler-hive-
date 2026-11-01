@@ -11,6 +11,7 @@ import {
   XCircle,
   Banknote,
 } from "lucide-react";
+import { toast } from "sonner";
 import type { AdminSession } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -146,7 +147,6 @@ export function FinanceClient({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
 
   // Filters
   const [budgetEventFilter, setBudgetEventFilter] = useState("all");
@@ -196,19 +196,19 @@ export function FinanceClient({
     const amt = parseFloat(approvedAmount);
     const limit = spendingLimit ? parseFloat(spendingLimit) : null;
     if (isNaN(amt) || amt < 0) {
-      setError("Enter a valid approved amount.");
+      toast.error("Enter a valid approved amount.");
       return;
     }
-    setError(null);
     startTransition(async () => {
       const result = await approveBudget(approveTarget.id, amt, limit);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
         setApproveTarget(null);
         setApprovedAmount("");
         setSpendingLimit("");
         router.refresh();
+        toast.success("Budget approved");
       }
     });
   }
@@ -217,10 +217,10 @@ export function FinanceClient({
   function handleReject() {
     if (!rejectTarget) return;
     if (!rejectReason.trim()) {
-      setError("A reason is required.");
+      toast.error("A reason is required.");
       return;
     }
-    setError(null);
+    const targetType = rejectTarget.type;
     startTransition(async () => {
       let result: { error?: string };
       if (rejectTarget.type === "budget") {
@@ -229,11 +229,12 @@ export function FinanceClient({
         result = await reviewExpense(rejectTarget.id, "rejected", rejectReason);
       }
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
         setRejectTarget(null);
         setRejectReason("");
         router.refresh();
+        toast.success(targetType === "budget" ? "Budget rejected" : "Expense rejected");
       }
     });
   }
@@ -241,52 +242,46 @@ export function FinanceClient({
   /* -- Expense approve handler -- */
   function handleApproveExpense() {
     if (!reviewTarget) return;
-    setError(null);
     startTransition(async () => {
       const result = await reviewExpense(reviewTarget.id, "approved", null);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
         setReviewTarget(null);
         router.refresh();
+        toast.success("Expense approved");
       }
     });
   }
 
   /* -- Submit draft handler -- */
   function handleSubmitDraft(id: string) {
-    setError(null);
     startTransition(async () => {
       const result = await submitExpense(id);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
         router.refresh();
+        toast.success("Expense submitted");
       }
     });
   }
 
   /* -- Reimburse handler -- */
   function handleReimburse(id: string) {
-    setError(null);
     startTransition(async () => {
       const result = await markReimbursed(id);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
         router.refresh();
+        toast.success("Expense marked as reimbursed");
       }
     });
   }
 
   return (
     <div className="space-y-6">
-      {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {error}
-        </div>
-      )}
-
       <Tabs defaultValue="budgets">
         <TabsList>
           <TabsTrigger value="budgets">Budgets ({budgets.length})</TabsTrigger>
@@ -378,7 +373,6 @@ export function FinanceClient({
                                     setApproveTarget(b);
                                     setApprovedAmount(String(b.proposed_amount));
                                     setSpendingLimit(String(b.proposed_amount));
-                                    setError(null);
                                   }}
                                 >
                                   <CheckCircle2 className="mr-2 h-4 w-4" />
@@ -388,7 +382,6 @@ export function FinanceClient({
                                   onClick={() => {
                                     setRejectTarget({ id: b.id, type: "budget" });
                                     setRejectReason("");
-                                    setError(null);
                                   }}
                                   className="text-red-400"
                                 >
@@ -539,7 +532,6 @@ export function FinanceClient({
                                   <DropdownMenuItem
                                     onClick={() => {
                                       setReviewTarget(e);
-                                      setError(null);
                                     }}
                                   >
                                     <CheckCircle2 className="mr-2 h-4 w-4" />
@@ -549,7 +541,6 @@ export function FinanceClient({
                                     onClick={() => {
                                       setRejectTarget({ id: e.id, type: "expense" });
                                       setRejectReason("");
-                                      setError(null);
                                     }}
                                     className="text-red-400"
                                   >

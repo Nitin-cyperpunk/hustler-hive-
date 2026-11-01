@@ -12,6 +12,7 @@ const buttonVariants = cva(
         destructive: "bg-brand-error text-white shadow-sm hover:bg-brand-error/90",
         outline: "border border-brand-border bg-transparent text-brand-text shadow-sm hover:bg-brand-surface hover:text-brand-text",
         secondary: "bg-brand-surface text-brand-text shadow-sm hover:bg-brand-surface/80",
+        warning: "bg-brand-yellow text-brand-bg shadow hover:bg-brand-yellow/90",
         ghost: "text-brand-muted hover:bg-brand-surface hover:text-brand-text",
         link: "text-brand-cyan underline-offset-4 hover:underline",
       },

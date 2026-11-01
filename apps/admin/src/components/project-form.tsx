@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, AlertCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 import { ImageUpload } from "@/components/image-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +39,6 @@ export function ProjectForm({
   project?: ProjectData;
   action: (formData: FormData) => Promise<{ error: string } | void>;
 }) {
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [slug, setSlug] = useState(project?.slug ?? "");
   const [coverPath, setCoverPath] = useState(project?.cover_image_path ?? "");
@@ -47,7 +47,6 @@ export function ProjectForm({
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(null);
     setLoading(true);
 
     const formData = new FormData(e.currentTarget);
@@ -57,7 +56,7 @@ export function ProjectForm({
 
     const result = await action(formData);
     if (result?.error) {
-      setError(result.error);
+      toast.error(result.error);
       setLoading(false);
     }
   }
@@ -66,13 +65,6 @@ export function ProjectForm({
     <Card className="max-w-2xl">
       <CardContent className="pt-6">
         <form onSubmit={handleSubmit} className="space-y-6">
-          {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-brand-error/20 bg-brand-error/5 px-3 py-2.5 text-sm text-brand-error">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              {error}
-            </div>
-          )}
-
           <div className="space-y-2">
             <Label htmlFor="title">Title <span className="text-brand-error">*</span></Label>
             <Input

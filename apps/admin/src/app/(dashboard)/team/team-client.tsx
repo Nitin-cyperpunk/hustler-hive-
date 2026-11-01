@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   UserPlus,
   Shield,
@@ -129,7 +130,6 @@ export function TeamClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
 
@@ -154,14 +154,13 @@ export function TeamClient({
   const pendingInvitations = invitations.filter((i) => i.status === "pending");
 
   function handleInvite(formData: FormData) {
-    setError(null);
     startTransition(async () => {
       const result = await inviteTeamMember(formData);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
+        toast.success("Invitation sent successfully");
         setInviteOpen(false);
-        setError(null);
         router.refresh();
       }
     });
@@ -169,12 +168,12 @@ export function TeamClient({
 
   function handleRoleChange() {
     if (!roleChangeTarget || !newRole) return;
-    setError(null);
     startTransition(async () => {
       const result = await changeTeamMemberRole(roleChangeTarget.userId, newRole);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
+        toast.success("Role updated");
         setRoleChangeTarget(null);
         setNewRole("");
         router.refresh();
@@ -187,8 +186,9 @@ export function TeamClient({
     startTransition(async () => {
       const result = await deactivateTeamMember(deactivateTarget.userId);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
+        toast.success("Member deactivated");
         setDeactivateTarget(null);
         router.refresh();
       }
@@ -200,8 +200,9 @@ export function TeamClient({
     startTransition(async () => {
       const result = await reactivateTeamMember(reactivateTarget.userId);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
+        toast.success("Member reactivated");
         setReactivateTarget(null);
         router.refresh();
       }
@@ -213,8 +214,9 @@ export function TeamClient({
     startTransition(async () => {
       const result = await revokeInvitation(revokeTarget.id);
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error);
       } else {
+        toast.success("Invitation revoked");
         setRevokeTarget(null);
         router.refresh();
       }
@@ -232,18 +234,12 @@ export function TeamClient({
           </p>
         </div>
         {canInvite && (
-          <Button onClick={() => { setInviteOpen(true); setError(null); }}>
+          <Button onClick={() => setInviteOpen(true)}>
             <UserPlus className="mr-2 h-4 w-4" />
             Invite Member
           </Button>
         )}
       </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {error}
-        </div>
-      )}
 
       <Tabs defaultValue="members">
         <TabsList>
@@ -350,7 +346,6 @@ export function TeamClient({
                                     onClick={() => {
                                       setRoleChangeTarget(member);
                                       setNewRole(member.role);
-                                      setError(null);
                                     }}
                                   >
                                     <Shield className="mr-2 h-4 w-4" />
@@ -359,7 +354,7 @@ export function TeamClient({
                                 )}
                                 {canDeactivate && member.status === "active" && (
                                   <DropdownMenuItem
-                                    onClick={() => { setDeactivateTarget(member); setError(null); }}
+                                    onClick={() => setDeactivateTarget(member)}
                                     className="text-red-400"
                                   >
                                     <Ban className="mr-2 h-4 w-4" />
@@ -368,7 +363,7 @@ export function TeamClient({
                                 )}
                                 {canDeactivate && member.status === "deactivated" && (
                                   <DropdownMenuItem
-                                    onClick={() => { setReactivateTarget(member); setError(null); }}
+                                    onClick={() => setReactivateTarget(member)}
                                   >
                                     <RotateCcw className="mr-2 h-4 w-4" />
                                     Reactivate
@@ -438,7 +433,7 @@ export function TeamClient({
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => { setRevokeTarget(inv); setError(null); }}
+                            onClick={() => setRevokeTarget(inv)}
                             className="text-red-400 hover:text-red-300"
                           >
                             Revoke

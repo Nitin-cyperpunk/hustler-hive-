@@ -15,6 +15,7 @@ import {
   Trash2,
   Hand,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -119,7 +120,6 @@ export function TaskDetail({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [commentText, setCommentText] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
   const canEdit = isAdmin || isAssignee;
   const canClaim = task.is_claimable && !task.assigned_to && !isAdmin;
@@ -135,14 +135,14 @@ export function TaskDetail({
 
   function handleStatusChange(newStatus: string) {
     startTransition(async () => {
-      setError(null);
       const formData = new FormData();
       formData.set("status", newStatus);
       if (task.evidence) formData.set("evidence", task.evidence);
       const result = await updateTask(task.id, formData);
       if (result && "error" in result && result.error) {
-        setError(result.error ?? null);
+        toast.error(result.error);
       } else {
+        toast.success("Status updated");
         router.refresh();
       }
     });
@@ -150,12 +150,12 @@ export function TaskDetail({
 
   function handleEvidenceSubmit(formData: FormData) {
     startTransition(async () => {
-      setError(null);
       formData.set("status", task.status);
       const result = await updateTask(task.id, formData);
       if (result && "error" in result && result.error) {
-        setError(result.error ?? null);
+        toast.error(result.error);
       } else {
+        toast.success("Evidence saved");
         router.refresh();
       }
     });
@@ -163,7 +163,6 @@ export function TaskDetail({
 
   function handleReassign(userId: string) {
     startTransition(async () => {
-      setError(null);
       const formData = new FormData();
       formData.set("title", task.title);
       formData.set("description", task.description ?? "");
@@ -177,8 +176,9 @@ export function TaskDetail({
       if (task.evidence) formData.set("evidence", task.evidence);
       const result = await updateTask(task.id, formData);
       if (result && "error" in result && result.error) {
-        setError(result.error ?? null);
+        toast.error(result.error);
       } else {
+        toast.success("Task reassigned");
         router.refresh();
       }
     });
@@ -186,11 +186,11 @@ export function TaskDetail({
 
   function handleClaim() {
     startTransition(async () => {
-      setError(null);
       const result = await claimTask(task.id);
       if (result && "error" in result && result.error) {
-        setError(result.error ?? null);
+        toast.error(result.error);
       } else {
+        toast.success("Task claimed");
         router.refresh();
       }
     });
@@ -199,11 +199,11 @@ export function TaskDetail({
   function handleAddComment() {
     if (!commentText.trim()) return;
     startTransition(async () => {
-      setError(null);
       const result = await addTaskComment(task.id, commentText);
       if (result && "error" in result && result.error) {
-        setError(result.error ?? null);
+        toast.error(result.error);
       } else {
+        toast.success("Comment posted");
         setCommentText("");
         router.refresh();
       }
@@ -212,7 +212,12 @@ export function TaskDetail({
 
   function handleDelete() {
     startTransition(async () => {
-      await deleteTask(task.id);
+      const result = await deleteTask(task.id);
+      if (result && "error" in result && result.error) {
+        toast.error(result.error);
+      } else {
+        toast.success("Task deleted");
+      }
     });
   }
 
@@ -280,12 +285,6 @@ export function TaskDetail({
           </div>
         </div>
       </div>
-
-      {error && (
-        <div className="mb-4 rounded-md border border-brand-error/30 bg-brand-error/10 px-4 py-3 text-sm text-brand-error">
-          {error}
-        </div>
-      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Main content */}
