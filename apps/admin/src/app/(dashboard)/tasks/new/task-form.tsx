@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,24 +35,25 @@ export function TaskForm({
   members: Member[];
   events: Event[];
 }) {
-  const [state, formAction, isPending] = useActionState(
-    async (_prev: { error: string } | null, formData: FormData) => {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  function handleSubmit(formData: FormData) {
+    startTransition(async () => {
       const result = await action(formData);
-      if (result && "error" in result) return result;
-      return null;
-    },
-    null
-  );
+      if (result && "error" in result) {
+        toast.error(result.error);
+      } else {
+        toast.success("Task created");
+        router.push("/tasks");
+      }
+    });
+  }
 
   return (
     <Card>
       <CardContent className="pt-6">
-        <form action={formAction} className="space-y-6">
-          {state?.error && (
-            <div className="rounded-md border border-brand-error/30 bg-brand-error/10 px-4 py-3 text-sm text-brand-error">
-              {state.error}
-            </div>
-          )}
+        <form action={handleSubmit} className="space-y-6">
 
           {/* Title */}
           <div className="space-y-2">

@@ -26,6 +26,7 @@ export default async function TeamPage() {
     userId: m.user_id,
     role: m.role,
     status: m.status,
+    department: m.department ?? null,
     createdAt: m.created_at,
     fullName: profileMap.get(m.user_id)?.full_name ?? "Unknown",
     avatarUrl: profileMap.get(m.user_id)?.avatar_url ?? null,
@@ -33,7 +34,7 @@ export default async function TeamPage() {
 
   const { data: invitations } = await supabase
     .from("invitations")
-    .select("id, email, role, full_name, status, expires_at, created_at")
+    .select("id, email, role, department, full_name, status, expires_at, created_at")
     .order("created_at", { ascending: false });
 
   return (

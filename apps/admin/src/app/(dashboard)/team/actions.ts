@@ -1,39 +1,84 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requirePermission } from "@/lib/auth";
+import { requirePermission, roleLevel } from "@/lib/auth";
+import type { AdminRole } from "@/lib/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { writeAuditLog } from "@/lib/audit";
 
+const VALID_ROLES = [
+  "admin",
+  "operations",
+  "social_media",
+  "creative",
+  "logistics",
+  "volunteer",
+  "member",
+] as const;
+
+const VALID_DEPARTMENTS = [
+  "operations",
+  "social_media",
+  "creative",
+  "logistics",
+  "general",
+] as const;
+
+type InvitableRole = (typeof VALID_ROLES)[number];
+type Department = (typeof VALID_DEPARTMENTS)[number];
+
+function isValidRole(role: string): role is InvitableRole {
+  return (VALID_ROLES as readonly string[]).includes(role);
+}
+
+function isValidDepartment(dept: string): dept is Department {
+  return (VALID_DEPARTMENTS as readonly string[]).includes(dept);
+}
+
+function canAssignRole(actorRole: AdminRole, targetRole: string): boolean {
+  if (targetRole === "super_admin") return false;
+  if (targetRole === "admin" && actorRole !== "super_admin") return false;
+  return roleLevel(actorRole) > roleLevel(targetRole as AdminRole);
+}
+
 export async function inviteTeamMember(formData: FormData) {
   const session = await requirePermission("users.invite");
-  const supabase = await createServerSupabaseClient();
 
   const email = (formData.get("email") as string)?.trim().toLowerCase();
   const fullName = (formData.get("full_name") as string)?.trim();
   const role = formData.get("role") as string;
+  const department = (formData.get("department") as string) || null;
+  const notes = (formData.get("notes") as string)?.trim() || null;
 
   if (!email || !fullName || !role) {
     return { error: "Email, name, and role are required." };
   }
 
-  if (!["admin", "operations", "social_media", "creative", "logistics", "volunteer", "member"].includes(role)) {
+  if (!isValidRole(role)) {
     return { error: "Invalid role." };
   }
 
-  const { data: existing } = await supabase
+  if (department && !isValidDepartment(department)) {
+    return { error: "Invalid department." };
+  }
+
+  if (!canAssignRole(session.role, role)) {
+    return { error: "You cannot assign a role equal to or above your own." };
+  }
+
+  const adminClient = createServiceRoleClient();
+
+  const { data: existingInv } = await adminClient
     .from("invitations")
     .select("id")
     .eq("email", email)
     .eq("status", "pending")
     .single();
 
-  if (existing) {
+  if (existingInv) {
     return { error: "A pending invitation already exists for this email." };
   }
-
-  const adminClient = createServiceRoleClient();
 
   const { data: existingUsers } = await adminClient.auth.admin.listUsers({
     page: 1,
@@ -43,7 +88,7 @@ export async function inviteTeamMember(formData: FormData) {
     (u: { email?: string }) => u.email?.toLowerCase() === email,
   );
   if (existingUser) {
-    const { data: adminRow } = await supabase
+    const { data: adminRow } = await adminClient
       .from("admin_users")
       .select("role, status")
       .eq("user_id", existingUser.id)
@@ -56,12 +101,13 @@ export async function inviteTeamMember(formData: FormData) {
     }
   }
 
-  const { data: invitation, error: invError } = await supabase
+  const { data: invitation, error: invError } = await adminClient
     .from("invitations")
     .insert({
       email,
       full_name: fullName,
-      role: role as "admin" | "operations" | "social_media" | "creative" | "logistics" | "volunteer" | "member",
+      role,
+      department: department as "operations" | "social_media" | "creative" | "logistics" | "general" | null,
       invited_by: session.userId,
     })
     .select("id")
@@ -74,13 +120,22 @@ export async function inviteTeamMember(formData: FormData) {
     return { error: invError.message };
   }
 
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3001");
+
   const { data: invitedUser, error: inviteError } =
     await adminClient.auth.admin.inviteUserByEmail(email, {
-      data: { full_name: fullName, invited_role: role },
+      data: {
+        full_name: fullName,
+        invited_role: role,
+        invited_department: department,
+      },
+      redirectTo: `${siteUrl}/auth/callback?next=/onboarding`,
     });
 
   if (inviteError) {
-    await supabase
+    await adminClient
       .from("invitations")
       .update({ status: "revoked" })
       .eq("id", invitation.id);
@@ -97,11 +152,12 @@ export async function inviteTeamMember(formData: FormData) {
 
     await adminClient.from("admin_users").upsert({
       user_id: invitedUser.user.id,
-      role: role as "admin" | "operations" | "social_media" | "creative" | "logistics" | "volunteer" | "member",
+      role,
       status: "invited",
+      department: department as "operations" | "social_media" | "creative" | "logistics" | "general" | null,
     });
 
-    await supabase
+    await adminClient
       .from("invitations")
       .update({ accepted_by: invitedUser.user.id })
       .eq("id", invitation.id);
@@ -111,7 +167,57 @@ export async function inviteTeamMember(formData: FormData) {
     action: "invitation.created",
     targetType: "invitation",
     targetId: invitation.id,
-    metadata: { email, role, full_name: fullName },
+    metadata: { email, role, department, full_name: fullName },
+  });
+
+  revalidatePath("/team");
+  return { success: true };
+}
+
+export async function resendInvitation(invitationId: string) {
+  const session = await requirePermission("users.invite");
+  const adminClient = createServiceRoleClient();
+
+  const { data: inv } = await adminClient
+    .from("invitations")
+    .select("id, email, full_name, role, department, status")
+    .eq("id", invitationId)
+    .single();
+
+  if (!inv || inv.status !== "pending") {
+    return { error: "Invitation not found or already processed." };
+  }
+
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3001");
+
+  const { error: inviteError } =
+    await adminClient.auth.admin.inviteUserByEmail(inv.email, {
+      data: {
+        full_name: inv.full_name,
+        invited_role: inv.role,
+        invited_department: inv.department,
+      },
+      redirectTo: `${siteUrl}/auth/callback?next=/onboarding`,
+    });
+
+  if (inviteError) {
+    return { error: `Failed to resend: ${inviteError.message}` };
+  }
+
+  await adminClient
+    .from("invitations")
+    .update({
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    })
+    .eq("id", invitationId);
+
+  await writeAuditLog(session.userId, {
+    action: "invitation.resent",
+    targetType: "invitation",
+    targetId: invitationId,
+    metadata: { email: inv.email },
   });
 
   revalidatePath("/team");
@@ -120,11 +226,11 @@ export async function inviteTeamMember(formData: FormData) {
 
 export async function revokeInvitation(invitationId: string) {
   const session = await requirePermission("users.invite");
-  const supabase = await createServerSupabaseClient();
+  const adminClient = createServiceRoleClient();
 
-  const { data: inv } = await supabase
+  const { data: inv } = await adminClient
     .from("invitations")
-    .select("id, email, status")
+    .select("id, email, status, accepted_by")
     .eq("id", invitationId)
     .single();
 
@@ -132,12 +238,20 @@ export async function revokeInvitation(invitationId: string) {
     return { error: "Invitation not found or already processed." };
   }
 
-  const { error } = await supabase
+  const { error } = await adminClient
     .from("invitations")
     .update({ status: "revoked" })
     .eq("id", invitationId);
 
   if (error) return { error: error.message };
+
+  if (inv.accepted_by) {
+    await adminClient
+      .from("admin_users")
+      .update({ status: "deactivated" })
+      .eq("user_id", inv.accepted_by)
+      .eq("status", "invited");
+  }
 
   await writeAuditLog(session.userId, {
     action: "invitation.revoked",
@@ -157,12 +271,16 @@ export async function changeTeamMemberRole(
   const session = await requirePermission("users.update_role");
   const supabase = await createServerSupabaseClient();
 
-  if (!["admin", "operations", "social_media", "creative", "logistics", "volunteer", "member"].includes(newRole)) {
+  if (!isValidRole(newRole)) {
     return { error: "Invalid role." };
   }
 
   if (targetUserId === session.userId) {
     return { error: "You cannot change your own role." };
+  }
+
+  if (!canAssignRole(session.role, newRole)) {
+    return { error: "You cannot assign a role equal to or above your own." };
   }
 
   const { data: target } = await supabase
@@ -179,13 +297,18 @@ export async function changeTeamMemberRole(
     return { error: "Cannot change the role of a Super Admin." };
   }
 
+  if (roleLevel(target.role as AdminRole) >= roleLevel(session.role)) {
+    return { error: "Cannot modify a user with a role equal to or above yours." };
+  }
+
   if (target.role === newRole) {
     return { error: "Role is already set to this value." };
   }
 
-  const { error } = await supabase
+  const adminClient = createServiceRoleClient();
+  const { error } = await adminClient
     .from("admin_users")
-    .update({ role: newRole as "admin" | "operations" | "social_media" | "creative" | "logistics" | "volunteer" | "member" })
+    .update({ role: newRole })
     .eq("user_id", targetUserId);
 
   if (error) return { error: error.message };
@@ -220,7 +343,8 @@ export async function deactivateTeamMember(targetUserId: string) {
   }
 
   if (target.role === "super_admin") {
-    const { count } = await supabase
+    const adminClient = createServiceRoleClient();
+    const { count } = await adminClient
       .from("admin_users")
       .select("*", { count: "exact", head: true })
       .eq("role", "super_admin")
@@ -237,7 +361,8 @@ export async function deactivateTeamMember(targetUserId: string) {
     return { error: "This member is already deactivated." };
   }
 
-  const { error } = await supabase
+  const adminClient = createServiceRoleClient();
+  const { error } = await adminClient
     .from("admin_users")
     .update({ status: "deactivated" })
     .eq("user_id", targetUserId);
@@ -273,7 +398,8 @@ export async function reactivateTeamMember(targetUserId: string) {
     return { error: "This member is not deactivated." };
   }
 
-  const { error } = await supabase
+  const adminClient = createServiceRoleClient();
+  const { error } = await adminClient
     .from("admin_users")
     .update({ status: "active" })
     .eq("user_id", targetUserId);

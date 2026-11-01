@@ -15,12 +15,14 @@ import {
   Ban,
   RotateCcw,
   Search,
+  RefreshCw,
 } from "lucide-react";
 import type { AdminSession } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -65,6 +67,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   inviteTeamMember,
+  resendInvitation,
   revokeInvitation,
   changeTeamMemberRole,
   deactivateTeamMember,
@@ -75,6 +78,7 @@ interface TeamMember {
   userId: string;
   role: string;
   status: string;
+  department: string | null;
   createdAt: string;
   fullName: string;
   avatarUrl: string | null;
@@ -84,6 +88,7 @@ interface Invitation {
   id: string;
   email: string;
   role: string;
+  department: string | null;
   full_name: string;
   status: string;
   expires_at: string;
@@ -101,11 +106,38 @@ const ROLE_META: Record<string, { label: string; icon: typeof Shield; color: str
   member: { label: "Member", icon: User, color: "text-brand-muted" },
 };
 
+const DEPT_LABELS: Record<string, string> = {
+  operations: "Operations",
+  social_media: "Social Media",
+  creative: "Creative",
+  logistics: "Logistics",
+  general: "General",
+};
+
 const STATUS_VARIANTS: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   active: "default",
   invited: "secondary",
   deactivated: "destructive",
 };
+
+const ROLE_LEVELS: Record<string, number> = {
+  member: 0,
+  volunteer: 1,
+  logistics: 2,
+  creative: 2,
+  social_media: 2,
+  operations: 3,
+  admin: 4,
+  super_admin: 5,
+};
+
+function getAssignableRoles(actorRole: string): string[] {
+  const actorLevel = ROLE_LEVELS[actorRole] ?? 0;
+  return Object.entries(ROLE_LEVELS)
+    .filter(([role, level]) => level < actorLevel && role !== "super_admin")
+    .sort((a, b) => b[1] - a[1])
+    .map(([role]) => role);
+}
 
 function RoleBadge({ role }: { role: string }) {
   const meta = ROLE_META[role] ?? ROLE_META.member;
@@ -138,10 +170,13 @@ export function TeamClient({
   const [deactivateTarget, setDeactivateTarget] = useState<TeamMember | null>(null);
   const [reactivateTarget, setReactivateTarget] = useState<TeamMember | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<Invitation | null>(null);
+  const [resendTarget, setResendTarget] = useState<Invitation | null>(null);
 
   const canInvite = session.permissions.includes("users.invite");
   const canChangeRole = session.permissions.includes("users.update_role");
   const canDeactivate = session.permissions.includes("users.deactivate");
+
+  const assignableRoles = getAssignableRoles(session.role);
 
   const filteredMembers = members.filter((m) => {
     const matchesSearch =
@@ -161,6 +196,20 @@ export function TeamClient({
       } else {
         toast.success("Invitation sent successfully");
         setInviteOpen(false);
+        router.refresh();
+      }
+    });
+  }
+
+  function handleResend() {
+    if (!resendTarget) return;
+    startTransition(async () => {
+      const result = await resendInvitation(resendTarget.id);
+      if (result.error) {
+        toast.error(result.error);
+      } else {
+        toast.success("Invitation resent");
+        setResendTarget(null);
         router.refresh();
       }
     });
@@ -287,15 +336,16 @@ export function TeamClient({
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Role</TableHead>
+                  <TableHead className="hidden md:table-cell">Department</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Joined</TableHead>
+                  <TableHead className="hidden md:table-cell">Joined</TableHead>
                   <TableHead className="w-[60px]" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredMembers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-brand-muted">
+                    <TableCell colSpan={6} className="py-8 text-center text-brand-muted">
                       No team members found.
                     </TableCell>
                   </TableRow>
@@ -320,12 +370,15 @@ export function TeamClient({
                       <TableCell>
                         <RoleBadge role={member.role} />
                       </TableCell>
+                      <TableCell className="hidden text-sm text-brand-muted md:table-cell">
+                        {member.department ? DEPT_LABELS[member.department] ?? member.department : "—"}
+                      </TableCell>
                       <TableCell>
                         <Badge variant={STATUS_VARIANTS[member.status] ?? "outline"}>
                           {member.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-sm text-brand-muted">
+                      <TableCell className="hidden text-sm text-brand-muted md:table-cell">
                         {new Date(member.createdAt).toLocaleDateString()}
                       </TableCell>
                       <TableCell>
@@ -390,15 +443,16 @@ export function TeamClient({
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Role</TableHead>
+                  <TableHead className="hidden md:table-cell">Department</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Expires</TableHead>
-                  <TableHead className="w-[60px]" />
+                  <TableHead className="hidden md:table-cell">Expires</TableHead>
+                  <TableHead className="w-[100px]" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {invitations.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-8 text-center text-brand-muted">
+                    <TableCell colSpan={7} className="py-8 text-center text-brand-muted">
                       No invitations yet.
                     </TableCell>
                   </TableRow>
@@ -409,6 +463,9 @@ export function TeamClient({
                       <TableCell className="text-sm text-brand-muted">{inv.email}</TableCell>
                       <TableCell>
                         <RoleBadge role={inv.role} />
+                      </TableCell>
+                      <TableCell className="hidden text-sm text-brand-muted md:table-cell">
+                        {inv.department ? DEPT_LABELS[inv.department] ?? inv.department : "—"}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -425,19 +482,30 @@ export function TeamClient({
                           {inv.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-sm text-brand-muted">
+                      <TableCell className="hidden text-sm text-brand-muted md:table-cell">
                         {new Date(inv.expires_at).toLocaleDateString()}
                       </TableCell>
                       <TableCell>
                         {inv.status === "pending" && canInvite && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setRevokeTarget(inv)}
-                            className="text-red-400 hover:text-red-300"
-                          >
-                            Revoke
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-brand-muted hover:text-brand-cyan"
+                              onClick={() => setResendTarget(inv)}
+                              title="Resend invitation"
+                            >
+                              <RefreshCw className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setRevokeTarget(inv)}
+                              className="text-red-400 hover:text-red-300"
+                            >
+                              Revoke
+                            </Button>
+                          </div>
                         )}
                       </TableCell>
                     </TableRow>
@@ -451,7 +519,7 @@ export function TeamClient({
 
       {/* Invite dialog */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Invite Team Member</DialogTitle>
             <DialogDescription>
@@ -461,29 +529,54 @@ export function TeamClient({
           </DialogHeader>
           <form action={handleInvite} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="full_name">Full Name</Label>
+              <Label htmlFor="full_name">Full Name *</Label>
               <Input id="full_name" name="full_name" required placeholder="Jane Doe" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Email *</Label>
               <Input id="email" name="email" type="email" required placeholder="jane@example.com" />
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="role">Role *</Label>
+                <Select name="role" defaultValue={assignableRoles[0] ?? "volunteer"}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {assignableRoles.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {ROLE_META[r]?.label ?? r}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="department">Department</Label>
+                <Select name="department" defaultValue="">
+                  <SelectTrigger>
+                    <SelectValue placeholder="None" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="operations">Operations</SelectItem>
+                    <SelectItem value="social_media">Social Media</SelectItem>
+                    <SelectItem value="creative">Creative</SelectItem>
+                    <SelectItem value="logistics">Logistics</SelectItem>
+                    <SelectItem value="general">General</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
             <div className="space-y-2">
-              <Label htmlFor="role">Role</Label>
-              <Select name="role" defaultValue="volunteer">
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="operations">Operations</SelectItem>
-                  <SelectItem value="social_media">Social Media</SelectItem>
-                  <SelectItem value="creative">Creative</SelectItem>
-                  <SelectItem value="logistics">Logistics</SelectItem>
-                  <SelectItem value="volunteer">Volunteer</SelectItem>
-                  <SelectItem value="member">Member</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label htmlFor="notes">Personal Message (optional)</Label>
+              <Textarea
+                id="notes"
+                name="notes"
+                rows={2}
+                placeholder="Add a personal note to the invitation..."
+                maxLength={500}
+              />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>
@@ -517,13 +610,11 @@ export function TeamClient({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="operations">Operations</SelectItem>
-                  <SelectItem value="social_media">Social Media</SelectItem>
-                  <SelectItem value="creative">Creative</SelectItem>
-                  <SelectItem value="logistics">Logistics</SelectItem>
-                  <SelectItem value="volunteer">Volunteer</SelectItem>
-                  <SelectItem value="member">Member</SelectItem>
+                  {assignableRoles.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {ROLE_META[r]?.label ?? r}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -606,6 +697,28 @@ export function TeamClient({
               className="bg-red-600 hover:bg-red-700"
             >
               {isPending ? "Revoking..." : "Revoke"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Resend invitation confirmation */}
+      <AlertDialog
+        open={!!resendTarget}
+        onOpenChange={(open) => { if (!open) setResendTarget(null); }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Resend invitation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will resend the invitation email to {resendTarget?.email} and
+              extend the expiry by 7 days.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleResend}>
+              {isPending ? "Resending..." : "Resend"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
