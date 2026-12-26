@@ -55,7 +55,9 @@ export async function GET(request: NextRequest) {
     .single();
 
   if (adminUser?.status === "invited") {
-    return NextResponse.redirect(new URL("/onboarding", origin));
+    // Keep the response created above: it carries the auth cookies written by
+    // exchangeCodeForSession. Replacing it here loses the invited user's session.
+    response.headers.set("Location", new URL("/onboarding", origin).toString());
   }
 
   return response;

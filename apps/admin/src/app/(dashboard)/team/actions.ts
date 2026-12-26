@@ -108,6 +108,7 @@ export async function inviteTeamMember(formData: FormData) {
       full_name: fullName,
       role,
       department: department as "operations" | "social_media" | "creative" | "logistics" | "general" | null,
+      notes,
       invited_by: session.userId,
     })
     .select("id")
@@ -120,8 +121,8 @@ export async function inviteTeamMember(formData: FormData) {
     return { error: invError.message };
   }
 
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ??
+  const adminUrl =
+    process.env.NEXT_PUBLIC_ADMIN_URL ??
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3001");
 
   const { data: invitedUser, error: inviteError } =
@@ -131,7 +132,7 @@ export async function inviteTeamMember(formData: FormData) {
         invited_role: role,
         invited_department: department,
       },
-      redirectTo: `${siteUrl}/auth/callback?next=/onboarding`,
+      redirectTo: `${adminUrl}/auth/callback?next=/onboarding`,
     });
 
   if (inviteError) {
@@ -145,17 +146,23 @@ export async function inviteTeamMember(formData: FormData) {
   }
 
   if (invitedUser?.user) {
-    await adminClient.from("profiles").upsert({
+    const { error: profileError } = await adminClient.from("profiles").upsert({
       user_id: invitedUser.user.id,
       full_name: fullName,
     });
+    if (profileError) {
+      return { error: `Invitation email sent, but profile creation failed: ${profileError.message}` };
+    }
 
-    await adminClient.from("admin_users").upsert({
+    const { error: adminUserError } = await adminClient.from("admin_users").upsert({
       user_id: invitedUser.user.id,
       role,
       status: "invited",
       department: department as "operations" | "social_media" | "creative" | "logistics" | "general" | null,
     });
+    if (adminUserError) {
+      return { error: `Invitation email sent, but team access setup failed: ${adminUserError.message}` };
+    }
 
     await adminClient
       .from("invitations")
@@ -188,8 +195,8 @@ export async function resendInvitation(invitationId: string) {
     return { error: "Invitation not found or already processed." };
   }
 
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ??
+  const adminUrl =
+    process.env.NEXT_PUBLIC_ADMIN_URL ??
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3001");
 
   const { error: inviteError } =
@@ -199,7 +206,7 @@ export async function resendInvitation(invitationId: string) {
         invited_role: inv.role,
         invited_department: inv.department,
       },
-      redirectTo: `${siteUrl}/auth/callback?next=/onboarding`,
+      redirectTo: `${adminUrl}/auth/callback?next=/onboarding`,
     });
 
   if (inviteError) {

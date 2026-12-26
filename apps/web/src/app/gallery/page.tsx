@@ -4,6 +4,7 @@ import { ImageIcon } from "lucide-react";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { getPublishedGalleryImages } from "@/lib/supabase/queries";
+import { storageUrl } from "@/lib/storage";
 import { ICONS, TEXTURES } from "@/lib/assets";
 
 const SITE_URL =
@@ -67,7 +68,7 @@ export default async function GalleryPage() {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={img.storage_path}
+                      src={storageUrl("community-media", img.storage_path)}
                       alt={img.alt_text || "Community photo"}
                       className="w-full"
                       loading="lazy"
