@@ -23,6 +23,7 @@ import {
   Wallet,
   UserCircle,
   Mail,
+  BookOpen,
 } from "lucide-react";
 import type { AdminSession } from "@/lib/auth";
 import { signOut } from "@/app/login/actions";
@@ -61,6 +62,38 @@ const navItems = [
   { icon: Settings, label: "Settings", href: "/settings", minRole: "admin" as const },
   { icon: ScrollText, label: "Audit Logs", href: "/audit-logs", permission: "audit_logs.view" },
 ];
+
+function getPageGuide(pathname: string): string {
+  if (pathname === "/") return "Overview brings together key activity and shortcuts. Use the cards to spot work that needs attention and open the related section.";
+  if (pathname === "/profile") return "Your profile helps teammates identify and contact you. Update your details and save to keep them current.";
+  if (pathname === "/tasks/new") return "Create a task with a clear owner, deadline, and priority. Save it to add the work to the team task list.";
+  if (/^\/tasks\/[^/]+$/.test(pathname)) return "Use this page to follow one task through completion. Update its status, add progress in comments, or reassign it if you have access.";
+  if (pathname === "/tasks") return "Track assigned and available work here. Open a task to update progress, or claim it when it is open to volunteers.";
+  if (pathname === "/events/new") return "Create an event listing with its schedule and details. Save it as a draft, then publish it when the information is ready for the public site.";
+  if (/^\/events\/[^/]+\/edit$/.test(pathname)) return "Update this event’s information, schedule, and media. Save your changes and publish the event when it is ready to appear publicly.";
+  if (pathname === "/events") return "Manage events shown on the community site. Create an event, edit its details, and publish it when it is ready.";
+  if (pathname === "/projects/new") return "Add a project so visitors can learn about the team’s work. Fill in its summary and links, then publish it when ready.";
+  if (/^\/projects\/[^/]+\/edit$/.test(pathname)) return "Update this project’s description, links, and visibility. Save changes and publish when the project is ready for visitors.";
+  if (pathname === "/projects") return "Manage projects featured on the community site. Add a project, keep its links current, and publish it when ready.";
+  if (pathname === "/social-media/new") return "Draft a social post for the selected platforms. Add the copy and schedule or submit it for review before publishing.";
+  if (pathname === "/social-media") return "Plan and review social posts in one place. Create a draft, check its platform and schedule, then publish or mark it complete.";
+  if (pathname === "/creative-assets") return "Store and review creative files for events and campaigns. Upload an asset, link it to an event if useful, and submit it for approval.";
+  if (pathname === "/gallery") return "Add photos to the public Gallery. Upload an image, add useful alt text or a caption, then choose Published and save; drafts stay admin-only.";
+  if (pathname === "/certificates/issue") return "Generate certificates for event participants. Choose a template, enter recipient details, review the batch, and issue it when correct.";
+  if (pathname === "/certificates/templates/new") return "Create a reusable certificate design. Add the background and field positions, then save the template for future batches.";
+  if (/^\/certificates\/templates\/[^/]+\/edit$/.test(pathname)) return "Adjust this certificate template’s artwork and text placement. Save and preview it before using it for an issuance batch.";
+  if (pathname === "/certificates/templates") return "Manage reusable certificate designs. Create or edit a template here, then select it when issuing certificates.";
+  if (/^\/certificates\/batches\/[^/]+$/.test(pathname)) return "Review the recipients and certificates in this batch. Download issued files or revoke a certificate if you have permission.";
+  if (pathname === "/certificates") return "Find issued certificate batches and their status. Open a batch to review recipients, download certificates, or manage revocations.";
+  if (pathname === "/finance/budgets/new") return "Record an event budget by category and proposed amount. Submit it for review so spending can be tracked against the plan.";
+  if (pathname === "/finance/expenses/new") return "Submit an event expense with its amount and receipt. Add clear details so the reviewer can verify and process it.";
+  if (pathname === "/finance") return "Track event budgets and submitted expenses. Review pending items, record new transactions, and approve or reject requests you’re allowed to review.";
+  if (pathname === "/email") return "Send team updates and event reminders. Select recipients, review the message, and send when the details are correct.";
+  if (pathname === "/team") return "Manage team access, roles, and invitations. Invite a person with the right role, then review their status and update access as needed.";
+  if (pathname === "/settings") return "Manage public site content and community links. Edit the fields you want visitors to see, then save your changes.";
+  if (pathname === "/audit-logs") return "Review a record of administrative changes. Use the entries to see who performed an action and when it happened.";
+  return "Use this page to review and manage this part of Hustlers Hive. Make your changes here, then save or publish them when they’re ready.";
+}
 
 export function AdminShell({
   session,
@@ -227,7 +260,16 @@ export function AdminShell({
             <h1 className="text-sm font-semibold text-brand-text">{pageTitle}</h1>
           </header>
 
-          <main className="flex-1 p-4 lg:p-6">{children}</main>
+          <main className="flex-1 p-4 lg:p-6">
+            <div className="mb-5 flex gap-3 rounded-lg border border-brand-border bg-brand-surface/50 px-4 py-3">
+              <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-brand-cyan" aria-hidden="true" />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-brand-cyan">Purpose &amp; quick guide</p>
+                <p className="mt-1 text-sm leading-5 text-brand-muted">{getPageGuide(pathname)}</p>
+              </div>
+            </div>
+            {children}
+          </main>
         </div>
       </div>
     </TooltipProvider>

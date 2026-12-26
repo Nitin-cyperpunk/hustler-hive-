@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   CheckCircle2,
@@ -65,12 +66,12 @@ export default async function VerifyCertificatePage({
             We couldn&apos;t find a certificate matching this verification link.
             Please check the URL or contact Hustlers Hive for assistance.
           </p>
-          <a
+          <Link
             href="/"
             className="mt-6 inline-block rounded-lg bg-[#22D3EE]/10 px-6 py-2.5 text-sm font-medium text-[#22D3EE] transition-colors hover:bg-[#22D3EE]/20"
           >
             Go to Homepage
-          </a>
+          </Link>
         </div>
       </main>
     );
@@ -163,9 +164,9 @@ export default async function VerifyCertificatePage({
         <div className="mt-6 rounded-lg border border-[#1E293B] bg-[#080B12] p-3 text-center">
           <p className="text-xs text-[#94A3B8]">
             Verified by{" "}
-            <a href="/" className="font-medium text-[#22D3EE] hover:underline">
+            <Link href="/" className="font-medium text-[#22D3EE] hover:underline">
               Hustlers Hive
-            </a>{" "}
+            </Link>{" "}
             — Student-driven technology community, Nashik
           </p>
         </div>

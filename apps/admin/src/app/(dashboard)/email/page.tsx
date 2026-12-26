@@ -3,7 +3,7 @@ import { getTeamMembersForEmail, getEventsForReminder } from "./actions";
 import { EmailClient } from "./email-client";
 
 export default async function EmailPage() {
-  const session = await requireAdmin("admin");
+  await requireAdmin("admin");
 
   const [members, events] = await Promise.all([
     getTeamMembersForEmail(),
@@ -12,7 +12,6 @@ export default async function EmailPage() {
 
   return (
     <EmailClient
-      session={session}
       members={members}
       events={events}
     />

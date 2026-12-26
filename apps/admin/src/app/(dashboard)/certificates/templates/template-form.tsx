@@ -172,11 +172,14 @@ export function TemplateForm({
                 className="flex min-h-[160px] cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-brand-border transition-colors hover:border-brand-cyan/50"
               >
                 {preview ? (
-                  <img
-                    src={preview}
-                    alt="Template background preview"
-                    className="max-h-[300px] rounded-lg object-contain"
-                  />
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={preview}
+                      alt="Template background preview"
+                      className="max-h-[300px] rounded-lg object-contain"
+                    />
+                  </>
                 ) : (
                   <div className="text-center p-6">
                     <Upload className="mx-auto h-8 w-8 text-brand-muted" />

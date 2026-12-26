@@ -53,6 +53,9 @@ export default async function OnboardingPage() {
             )}
             .
           </p>
+          <p className="mt-3 rounded-lg border border-brand-border bg-brand-surface/50 px-4 py-3 text-left text-sm leading-5 text-brand-muted">
+            Finish setting your password and profile details to activate your team account. You can update your profile later from the admin panel.
+          </p>
         </div>
         <OnboardingForm
           defaultName={invitation?.full_name ?? user.user_metadata?.full_name ?? ""}

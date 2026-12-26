@@ -21,12 +21,14 @@ export function HeroSection() {
       {/* ── Background scene ── */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         {/* Layer 4 — Night sky */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/fotter/layer-4-sky-clouds-moon-stars.png"
           alt=""
           className="absolute inset-0 h-full w-full object-cover object-center opacity-80"
         />
         {/* Layer 3 — Mountains */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/fotter/layer-3-mountains-vineyards-trimbakeshwar.png"
           alt=""
@@ -34,6 +36,7 @@ export function HeroSection() {
           style={{ height: "60%" }}
         />
         {/* Layer 2 — Ghats & Godavari */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/fotter/layer-2-panchvati-ghats-godavari.png"
           alt=""

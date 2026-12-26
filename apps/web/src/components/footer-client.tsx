@@ -87,6 +87,7 @@ export function FooterClient({ whatsappUrl, socials }: FooterClientProps) {
           className="absolute inset-0 will-change-transform"
           style={{ zIndex: 1 }}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/fotter/layer-4-sky-clouds-moon-stars.png"
             alt=""
@@ -102,6 +103,7 @@ export function FooterClient({ whatsappUrl, socials }: FooterClientProps) {
           className="absolute inset-x-0 bottom-0 will-change-transform"
           style={{ zIndex: 2, height: "70%" }}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/fotter/layer-3-mountains-vineyards-trimbakeshwar.png"
             alt=""
@@ -117,6 +119,7 @@ export function FooterClient({ whatsappUrl, socials }: FooterClientProps) {
           className="absolute inset-x-0 bottom-0 will-change-transform"
           style={{ zIndex: 3, height: "50%" }}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/fotter/layer-2-panchvati-ghats-godavari.png"
             alt=""
@@ -131,6 +134,7 @@ export function FooterClient({ whatsappUrl, socials }: FooterClientProps) {
           className="absolute inset-x-0 bottom-0 will-change-transform"
           style={{ zIndex: 4, height: "25%" }}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/fotter/layer-1-foreground-grapevines.png"
             alt=""

@@ -161,11 +161,14 @@ export function ProfileForm({
           <div className="flex items-center gap-4">
             <div className="relative">
               {avatarPreview ? (
-                <img
-                  src={avatarPreview}
-                  alt="Avatar"
-                  className="h-16 w-16 rounded-full object-cover border border-brand-border"
-                />
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={avatarPreview}
+                    alt="Avatar"
+                    className="h-16 w-16 rounded-full object-cover border border-brand-border"
+                  />
+                </>
               ) : (
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-cyan/10 text-xl font-bold text-brand-cyan border border-brand-border">
                   {profile?.fullName?.[0]?.toUpperCase() ?? "?"}

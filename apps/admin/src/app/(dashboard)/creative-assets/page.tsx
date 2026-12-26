@@ -66,7 +66,6 @@ export default async function CreativeAssetsPage() {
       session={session}
       assets={serializedAssets}
       events={events ?? []}
-      supabaseUrl={supabaseUrl}
     />
   );
 }

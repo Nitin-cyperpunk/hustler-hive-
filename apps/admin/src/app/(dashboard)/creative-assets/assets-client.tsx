@@ -108,12 +108,10 @@ export function AssetsClient({
   session,
   assets,
   events,
-  supabaseUrl,
 }: {
   session: AdminSession;
   assets: Asset[];
   events: EventOption[];
-  supabaseUrl: string;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -323,6 +321,7 @@ export function AssetsClient({
             <Card key={asset.id} className="overflow-hidden">
               {/* Image Preview */}
               <div className="relative aspect-video bg-brand-surface">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={asset.imageUrl}
                   alt={asset.title}
@@ -508,11 +507,14 @@ export function AssetsClient({
                 onClick={() => fileInputRef.current?.click()}
               >
                 {filePreview ? (
-                  <img
-                    src={filePreview}
-                    alt="Preview"
-                    className="max-h-40 rounded object-contain"
-                  />
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={filePreview}
+                      alt="Preview"
+                      className="max-h-40 rounded object-contain"
+                    />
+                  </>
                 ) : (
                   <>
                     <Upload className="mb-2 h-8 w-8 text-brand-muted" />

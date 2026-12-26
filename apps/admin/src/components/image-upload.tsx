@@ -78,11 +78,14 @@ export function ImageUpload({
         <div className="relative inline-block">
           <div className="h-32 w-48 overflow-hidden rounded-lg border border-brand-border bg-brand-surface">
             {preview ? (
-              <img
-                src={preview}
-                alt="Upload preview"
-                className="h-full w-full object-cover"
-              />
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={preview}
+                  alt="Upload preview"
+                  className="h-full w-full object-cover"
+                />
+              </>
             ) : (
               <div className="flex h-full items-center justify-center">
                 <ImageIcon className="h-8 w-8 text-brand-muted" />

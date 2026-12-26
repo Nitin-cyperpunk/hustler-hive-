@@ -5,7 +5,7 @@ import { GalleryManager } from "@/components/gallery-manager";
 import { Card, CardContent } from "@/components/ui/card";
 
 export default async function GalleryPage() {
-  await requireAdmin();
+  const session = await requireAdmin();
   const supabase = await createServerSupabaseClient();
 
   const { data: images } = await supabase
@@ -38,6 +38,7 @@ export default async function GalleryPage() {
       <GalleryManager
         initialImages={images ?? []}
         events={events ?? []}
+        canDelete={session.permissions.includes("gallery.delete")}
       />
     </div>
   );

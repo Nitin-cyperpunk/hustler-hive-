@@ -89,11 +89,6 @@ interface SocialPost {
   createdAt: string;
 }
 
-interface EventOption {
-  id: string;
-  title: string;
-}
-
 const PLATFORM_COLORS: Record<string, string> = {
   Instagram: "bg-pink-500/15 text-pink-400 border-pink-500/20",
   "Twitter/X": "bg-sky-500/15 text-sky-400 border-sky-500/20",
@@ -119,11 +114,9 @@ const STATUS_LABELS: Record<string, string> = {
 export function SocialClient({
   session,
   posts,
-  events,
 }: {
   session: AdminSession;
   posts: SocialPost[];
-  events: EventOption[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();

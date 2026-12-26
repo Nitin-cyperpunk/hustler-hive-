@@ -100,7 +100,6 @@ export function TaskDetail({
   profileMap,
   eventMap,
   members,
-  session,
   isAdmin,
   isAssignee,
   canAssign,
@@ -111,7 +110,6 @@ export function TaskDetail({
   profileMap: Record<string, { name: string }>;
   eventMap: Record<string, string>;
   members: Member[];
-  session: { userId: string; role: string; permissions: string[] };
   isAdmin: boolean;
   isAssignee: boolean;
   canAssign: boolean;

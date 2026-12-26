@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { sendCustomEmail, sendAnnouncementToAll, sendEventReminder } from "./actions";
-import type { AdminSession } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,11 +53,9 @@ interface Event {
 }
 
 export function EmailClient({
-  session,
   members,
   events,
 }: {
-  session: AdminSession;
   members: Member[];
   events: Event[];
 }) {

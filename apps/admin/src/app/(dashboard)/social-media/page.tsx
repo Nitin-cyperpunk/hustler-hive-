@@ -65,7 +65,6 @@ export default async function SocialMediaPage() {
     <SocialClient
       session={session}
       posts={serializedPosts}
-      events={events ?? []}
     />
   );
 }

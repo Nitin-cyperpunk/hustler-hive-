@@ -6,7 +6,6 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { writeAuditLog } from "@/lib/audit";
 
 const VALID_PLATFORMS = ["Instagram", "Twitter/X", "LinkedIn", "Facebook", "YouTube"];
-const VALID_STATUSES = ["draft", "in_review", "approved", "published"];
 
 export async function createPost(formData: FormData) {
   const session = await requirePermission("social.create");

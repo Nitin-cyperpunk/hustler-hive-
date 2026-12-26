@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAdmin, requirePermission } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email";
 import { writeAuditLog } from "@/lib/audit";
@@ -277,7 +277,7 @@ export async function sendEventReminder(input: {
 }
 
 export async function getTeamMembersForEmail() {
-  const session = await requireAdmin("admin");
+  await requireAdmin("admin");
   const supabase = await createServerSupabaseClient();
 
   const { data: members } = await supabase

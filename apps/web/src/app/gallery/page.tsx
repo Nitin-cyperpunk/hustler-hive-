@@ -27,6 +27,10 @@ export default async function GalleryPage() {
       <Header />
       <main className="flex-1">
         <section className="relative py-16 sm:py-24">
+          <style>{`
+            @keyframes gallery-arrive { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+            @media (prefers-reduced-motion: reduce) { .gallery-card { animation: none !important; transition: none !important; } }
+          `}</style>
           <div
             className="pointer-events-none absolute inset-0 opacity-10"
             style={{ backgroundImage: `url(${TEXTURES.darkGrain})`, backgroundSize: "cover" }}
@@ -60,22 +64,25 @@ export default async function GalleryPage() {
                 </p>
               </div>
             ) : (
-              <div className="mt-12 columns-1 gap-4 sm:columns-2 lg:columns-3">
-                {images.map((img) => (
+              <div className="mt-12 columns-1 gap-5 sm:columns-2 lg:columns-3 xl:columns-4">
+                {images.map((img, index) => (
                   <div
                     key={img.id}
-                    className="mb-4 break-inside-avoid overflow-hidden rounded-xl border border-brand-border"
+                    className="gallery-card group relative mb-5 inline-block w-full break-inside-avoid overflow-hidden rounded-2xl border border-white/10 bg-brand-surface shadow-lg shadow-black/10 transition duration-300 hover:-translate-y-1 hover:border-brand-cyan/40 hover:shadow-xl hover:shadow-brand-cyan/10"
+                    style={{ animation: `gallery-arrive 500ms ease-out ${Math.min(index, 8) * 55}ms both` }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={storageUrl("community-media", img.storage_path)}
                       alt={img.alt_text || "Community photo"}
-                      className="w-full"
+                      className="block h-auto w-full transition duration-500 group-hover:scale-[1.025] group-hover:brightness-105"
                       loading="lazy"
                     />
-                    {img.caption && (
-                      <div className="bg-brand-surface/80 px-3 py-2">
-                        <p className="text-sm text-brand-muted">{img.caption}</p>
+                    {(img.caption || img.alt_text) && (
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-4 pb-4 pt-12 opacity-90 transition duration-300 group-hover:opacity-100">
+                        <p className="text-sm font-medium leading-relaxed text-white">
+                          {img.caption || img.alt_text}
+                        </p>
                       </div>
                     )}
                   </div>

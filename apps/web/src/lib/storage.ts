@@ -3,7 +3,15 @@ const SUPABASE_URL =
   "https://fpfdiwvglralkjenbvjx.supabase.co";
 
 export function storageUrl(bucket: string, path: string): string {
-  return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}`;
+  if (/^https?:\/\//i.test(path)) return path;
+
+  const normalizedPath = path
+    .replace(/^\/+/, "")
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+
+  return `${SUPABASE_URL}/storage/v1/object/public/${encodeURIComponent(bucket)}/${normalizedPath}`;
 }
 
 export function eventCoverUrl(path: string | null): string | null {

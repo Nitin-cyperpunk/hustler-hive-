@@ -6,10 +6,8 @@ import {
   Section,
   Text,
   Heading,
-  Hr,
   Link,
   Preview,
-  Img,
 } from "@react-email/components";
 import * as React from "react";
 

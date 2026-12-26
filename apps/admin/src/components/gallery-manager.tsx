@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Upload, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@hustlers-hive/shared/supabase/client";
@@ -48,11 +49,14 @@ const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 export function GalleryManager({
   initialImages,
   events,
+  canDelete,
 }: {
   initialImages: GalleryImage[];
   events: { id: string; title: string }[];
+  canDelete: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
+  const router = useRouter();
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -86,7 +90,10 @@ export function GalleryManager({
 
       const result = await uploadGalleryImage(path);
       if (result?.error) toast.error(result.error);
-      else toast.success("Image uploaded");
+      else {
+        toast.success("Image uploaded as a draft. Publish it to show it on the website.");
+        router.refresh();
+      }
     } catch {
       toast.error("Upload failed.");
     } finally {
@@ -116,7 +123,7 @@ export function GalleryManager({
       {initialImages.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {initialImages.map((img) => (
-            <GalleryCard key={img.id} image={img} events={events} />
+            <GalleryCard key={img.id} image={img} events={events} canDelete={canDelete} />
           ))}
         </div>
       )}
@@ -127,12 +134,15 @@ export function GalleryManager({
 function GalleryCard({
   image,
   events,
+  canDelete,
 }: {
   image: GalleryImage;
   events: { id: string; title: string }[];
+  canDelete: boolean;
 }) {
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const router = useRouter();
 
   return (
     <Card>
@@ -143,20 +153,22 @@ function GalleryCard({
           >
             {image.status}
           </Badge>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-brand-muted hover:text-brand-error"
-            onClick={() => setConfirmDelete(true)}
-            disabled={deleting}
-          >
-            {deleting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Trash2 className="h-3.5 w-3.5" />
-            )}
-            <span className="sr-only">Delete image</span>
-          </Button>
+          {canDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-brand-muted hover:text-brand-error"
+              onClick={() => setConfirmDelete(true)}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
+              <span className="sr-only">Delete image</span>
+            </Button>
+          )}
         </div>
 
         <p className="truncate text-xs text-brand-muted">
@@ -166,7 +178,12 @@ function GalleryCard({
         <form
           className="space-y-2"
           action={async (formData: FormData) => {
-            await updateGalleryImage(image.id, formData);
+            const result = await updateGalleryImage(image.id, formData);
+            if (result?.error) toast.error(result.error);
+            else {
+              toast.success("Gallery image updated");
+              router.refresh();
+            }
           }}
         >
           <div className="space-y-1">
@@ -244,7 +261,16 @@ function GalleryCard({
               className="bg-brand-error hover:bg-brand-error/90"
               onClick={async () => {
                 setDeleting(true);
-                await deleteGalleryImage(image.id);
+                const result = await deleteGalleryImage(image.id);
+                if (result?.error) {
+                  toast.error(result.error);
+                  setDeleting(false);
+                  setConfirmDelete(false);
+                } else {
+                  toast.success("Gallery image deleted");
+                  setConfirmDelete(false);
+                  router.refresh();
+                }
               }}
             >
               {deleting ? "Deleting..." : "Delete"}

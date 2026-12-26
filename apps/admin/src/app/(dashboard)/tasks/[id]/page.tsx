@@ -74,11 +74,6 @@ export default async function TaskDetailPage({
       profileMap={profileMap}
       eventMap={eventMap}
       members={members ?? []}
-      session={{
-        userId: session.userId,
-        role: session.role,
-        permissions: session.permissions,
-      }}
       isAdmin={isAdmin}
       isAssignee={isAssignee}
       canAssign={canAssign}
