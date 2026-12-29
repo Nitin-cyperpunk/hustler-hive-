@@ -34,7 +34,7 @@ export default async function TeamPage() {
 
   const { data: invitations } = await supabase
     .from("invitations")
-    .select("id, email, role, department, full_name, status, expires_at, created_at")
+    .select("id, email, role, department, full_name, status, expires_at, created_at, activation_started_at")
     .order("created_at", { ascending: false });
 
   return (

@@ -147,6 +147,7 @@ export type Database = {
           status: "pending" | "accepted" | "expired" | "revoked";
           invited_by: string;
           accepted_by: string | null;
+          activation_started_at: string | null;
           department: "operations" | "social_media" | "creative" | "logistics" | "general" | null;
           notes: string | null;
           expires_at: string;
@@ -161,6 +162,7 @@ export type Database = {
           status?: "pending" | "accepted" | "expired" | "revoked";
           invited_by: string;
           accepted_by?: string | null;
+          activation_started_at?: string | null;
           department?: "operations" | "social_media" | "creative" | "logistics" | "general" | null;
           notes?: string | null;
           expires_at?: string;
@@ -175,6 +177,7 @@ export type Database = {
           status?: "pending" | "accepted" | "expired" | "revoked";
           invited_by?: string;
           accepted_by?: string | null;
+          activation_started_at?: string | null;
           department?: "operations" | "social_media" | "creative" | "logistics" | "general" | null;
           notes?: string | null;
           expires_at?: string;

@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
 
   const { error: linkError } = await adminClient
     .from("invitations")
-    .update({ accepted_by: user.id })
+    .update({ activation_started_at: new Date().toISOString() })
     .eq("id", invitation.id)
     .eq("status", "pending");
   if (linkError) return NextResponse.redirect(new URL("/login?error=invitation_unavailable", origin));

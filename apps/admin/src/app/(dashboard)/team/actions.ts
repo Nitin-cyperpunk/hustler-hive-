@@ -264,6 +264,55 @@ export async function revokeInvitation(invitationId: string) {
   return { success: true };
 }
 
+export async function removeUnfinishedInvite(invitationId: string) {
+  const session = await requirePermission("users.invite");
+  const adminClient = createServiceRoleClient();
+  const { data: invitation, error: lookupError } = await adminClient
+    .from("invitations")
+    .select("id, email, status, accepted_by")
+    .eq("id", invitationId)
+    .single();
+  if (lookupError || !invitation) return { error: "Invitation not found." };
+  if (invitation.status !== "pending") return { error: "Only pending invitations can be reset." };
+
+  let invitedUserId = invitation.accepted_by;
+  if (!invitedUserId) {
+    const { data: users } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    invitedUserId = users?.users.find((user) => user.email?.toLowerCase() === invitation.email.toLowerCase())?.id ?? null;
+  }
+
+  if (invitedUserId) {
+    const { data: member } = await adminClient.from("admin_users")
+      .select("status").eq("user_id", invitedUserId).maybeSingle();
+    if (member && member.status !== "invited") {
+      return { error: "This account is already active. Deactivate it through Team Management instead." };
+    }
+    const { error: unlinkError } = await adminClient.from("invitations")
+      .update({ accepted_by: null }).eq("id", invitation.id).eq("status", "pending");
+    if (unlinkError) return { error: unlinkError.message };
+
+    const { error: deleteError } = await adminClient.auth.admin.deleteUser(invitedUserId);
+    if (deleteError) {
+      await adminClient.from("invitations").update({ accepted_by: invitedUserId }).eq("id", invitation.id);
+      return { error: `Could not remove the unfinished Auth account: ${deleteError.message}` };
+    }
+  }
+
+  const { error } = await adminClient.from("invitations")
+    .update({ status: "revoked", activation_started_at: null })
+    .eq("id", invitation.id).eq("status", "pending");
+  if (error) return { error: error.message };
+
+  await writeAuditLog(session.userId, {
+    action: "invitation.reset",
+    targetType: "invitation",
+    targetId: invitation.id,
+    metadata: { email: invitation.email },
+  });
+  revalidatePath("/team");
+  return { success: true };
+}
+
 export async function changeTeamMemberRole(
   targetUserId: string,
   newRole: string,

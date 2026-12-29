@@ -69,6 +69,7 @@ import {
   inviteTeamMember,
   resendInvitation,
   revokeInvitation,
+  removeUnfinishedInvite,
   changeTeamMemberRole,
   deactivateTeamMember,
   reactivateTeamMember,
@@ -93,6 +94,7 @@ interface Invitation {
   status: string;
   expires_at: string;
   created_at: string;
+  activation_started_at: string | null;
 }
 
 const ROLE_META: Record<string, { label: string; icon: typeof Shield; color: string }> = {
@@ -171,6 +173,7 @@ export function TeamClient({
   const [reactivateTarget, setReactivateTarget] = useState<TeamMember | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<Invitation | null>(null);
   const [resendTarget, setResendTarget] = useState<Invitation | null>(null);
+  const [resetTarget, setResetTarget] = useState<Invitation | null>(null);
 
   const canInvite = session.permissions.includes("users.invite");
   const canChangeRole = session.permissions.includes("users.update_role");
@@ -267,6 +270,19 @@ export function TeamClient({
       } else {
         toast.success("Invitation revoked");
         setRevokeTarget(null);
+        router.refresh();
+      }
+    });
+  }
+
+  function handleResetInvite() {
+    if (!resetTarget) return;
+    startTransition(async () => {
+      const result = await removeUnfinishedInvite(resetTarget.id);
+      if (result.error) toast.error(result.error);
+      else {
+        toast.success("Unfinished account removed. You can now send a fresh invitation to this email.");
+        setResetTarget(null);
         router.refresh();
       }
     });
@@ -479,7 +495,13 @@ export function TeamClient({
                         >
                           {inv.status === "pending" && <Clock className="mr-1 h-3 w-3" />}
                           {inv.status === "accepted" && <Mail className="mr-1 h-3 w-3" />}
-                          {inv.status}
+                          {inv.status === "accepted"
+                            ? "Activated"
+                            : inv.status === "pending" && inv.activation_started_at
+                              ? "Link accepted · setup pending"
+                              : inv.status === "pending"
+                                ? "Invitation sent"
+                                : inv.status}
                         </Badge>
                       </TableCell>
                       <TableCell className="hidden text-sm text-brand-muted md:table-cell">
@@ -505,6 +527,11 @@ export function TeamClient({
                             >
                               Revoke
                             </Button>
+                            {inv.activation_started_at && (
+                              <Button variant="ghost" size="sm" onClick={() => setResetTarget(inv)} className="text-amber-400 hover:text-amber-300">
+                                Reset
+                              </Button>
+                            )}
                           </div>
                         )}
                       </TableCell>
@@ -651,6 +678,21 @@ export function TeamClient({
             >
               {isPending ? "Deactivating..." : "Deactivate"}
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!resetTarget} onOpenChange={(open) => { if (!open) setResetTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove unfinished invited account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This deletes the unactivated Auth account for {resetTarget?.email} and closes this invitation. You can then send a fresh invitation to the same email. Active accounts cannot be removed here.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleResetInvite} disabled={isPending}>Remove unfinished account</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
