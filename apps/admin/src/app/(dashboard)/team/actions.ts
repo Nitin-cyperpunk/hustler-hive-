@@ -508,3 +508,120 @@ export async function reactivateTeamMember(targetUserId: string) {
   revalidatePath("/team");
   return { success: true };
 }
+
+export async function permanentlyDeleteTeamMember(targetUserId: string) {
+  const session = await requirePermission("users.manage_access");
+  if (session.role !== "super_admin") return { error: "Only a Super Admin can permanently delete accounts." };
+  if (targetUserId === session.userId) return { error: "You cannot delete your own Super Admin account." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
+    return { error: "The selected user ID is invalid." };
+  }
+
+  const adminClient = createServiceRoleClient();
+  const { data: target, error: lookupError } = await adminClient.from("admin_users")
+    .select("role, status").eq("user_id", targetUserId).maybeSingle();
+  if (lookupError) return { error: lookupError.message };
+  if (!target) {
+    const { data: priorDeletion, error: auditLookupError } = await adminClient.from("audit_logs")
+      .select("id").eq("action", "user.deleted").eq("target_type", "user").eq("target_id", targetUserId).limit(1).maybeSingle();
+    if (auditLookupError) return { error: `Could not verify the previous deletion: ${auditLookupError.message}` };
+    if (!priorDeletion) return { error: "This account is not an active team member." };
+
+    const { data: retryFiles, error: retryListError } = await adminClient.storage
+      .from("community-media")
+      .list("avatars", { limit: 1000, search: targetUserId });
+    if (retryListError) return { error: `The user is already deleted, but avatar cleanup retry failed: ${retryListError.message}` };
+    const retryPaths = (retryFiles ?? [])
+      .filter((file) => file.name.startsWith(`${targetUserId}.`))
+      .map((file) => `avatars/${file.name}`);
+    if (retryPaths.length > 0) {
+      const { error: retryRemoveError } = await adminClient.storage.from("community-media").remove(retryPaths);
+      if (retryRemoveError) return { error: `The user is already deleted, but avatar cleanup retry failed: ${retryRemoveError.message}` };
+    }
+    await writeAuditLog(session.userId, {
+      action: "user.avatar_cleanup_retried",
+      targetType: "user",
+      targetId: targetUserId,
+      metadata: { outcome: "complete" },
+    });
+    revalidatePath("/team");
+    return { success: true };
+  }
+
+  const [{ data: authResult }, { data: profile }] = await Promise.all([
+    adminClient.auth.admin.getUserById(targetUserId),
+    adminClient.from("profiles").select("full_name").eq("user_id", targetUserId).maybeSingle(),
+  ]);
+  const deletedEmail = authResult.user?.email ?? null;
+  const deletedName = profile?.full_name ?? null;
+
+  if (target.role === "super_admin" && target.status === "active") {
+    const { count, error: countError } = await adminClient.from("admin_users")
+      .select("user_id", { count: "exact", head: true }).eq("role", "super_admin").eq("status", "active");
+    if (countError) return { error: countError.message };
+    if ((count ?? 0) <= 1) return { error: "Cannot delete the last active Super Admin." };
+  }
+
+  let pendingInvites: Array<{ id: string; activation_started_at: string | null }> = [];
+  if (deletedEmail) {
+    const { data: relatedInvites, error: inviteLookupError } = await adminClient.from("invitations")
+      .select("id, activation_started_at").eq("email", deletedEmail).eq("status", "pending");
+    if (inviteLookupError) return { error: `Could not inspect pending invitations: ${inviteLookupError.message}` };
+    pendingInvites = relatedInvites ?? [];
+    if (pendingInvites.length > 0) {
+      const { error: revokePendingError } = await adminClient.from("invitations")
+        .update({ status: "revoked", activation_started_at: null })
+        .in("id", pendingInvites.map((invite) => invite.id));
+      if (revokePendingError) return { error: `Could not close pending invitations: ${revokePendingError.message}` };
+    }
+  }
+
+  const { error: deleteError } = await adminClient.auth.admin.deleteUser(targetUserId);
+  if (deleteError) {
+    for (const invite of pendingInvites) {
+      await adminClient.from("invitations").update({
+        status: "pending",
+        activation_started_at: invite.activation_started_at,
+      }).eq("id", invite.id);
+    }
+    return { error: `Failed to delete user: ${deleteError.message}` };
+  }
+
+  // Profile avatars are the only user-specific files in the shared media bucket.
+  // Gallery/event media are shared historical content and must remain in place.
+  const { data: avatarFiles, error: avatarListError } = await adminClient.storage
+    .from("community-media")
+    .list("avatars", { limit: 1000, search: targetUserId });
+  let avatarCleanupWarning: string | undefined;
+  if (avatarListError) {
+    avatarCleanupWarning = `The account was deleted, but its avatar could not be checked for cleanup: ${avatarListError.message}`;
+  } else {
+    const ownedAvatarPaths = (avatarFiles ?? [])
+      .filter((file) => file.name.startsWith(`${targetUserId}.`))
+      .map((file) => `avatars/${file.name}`);
+    if (ownedAvatarPaths.length > 0) {
+      const { error: avatarRemoveError } = await adminClient.storage
+        .from("community-media")
+        .remove(ownedAvatarPaths);
+      if (avatarRemoveError) {
+        avatarCleanupWarning = `The account was deleted, but avatar cleanup failed: ${avatarRemoveError.message}`;
+      }
+    }
+  }
+
+  await writeAuditLog(session.userId, {
+    action: "user.deleted",
+    targetType: "user",
+    targetId: targetUserId,
+    metadata: {
+      deleted_role: target.role,
+      previous_status: target.status,
+      deleted_email: deletedEmail,
+      deleted_name: deletedName,
+      revoked_pending_invitation_count: pendingInvites.length,
+      outcome: avatarCleanupWarning ? "deleted_with_avatar_cleanup_warning" : "deleted",
+    },
+  });
+  revalidatePath("/team");
+  return { success: true, warning: avatarCleanupWarning };
+}

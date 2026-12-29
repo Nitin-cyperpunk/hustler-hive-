@@ -13,7 +13,24 @@ export async function requestPasswordReset(formData: FormData) {
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${getAdminUrl()}/auth/callback?next=/reset-password`,
   });
-  if (error) return { error: "Could not send the recovery email. Check Supabase Auth email settings and try again." };
+  if (error) {
+    const message = error.message.toLowerCase();
+    console.error("Supabase password recovery request failed", {
+      code: error.code,
+      status: error.status,
+      message: error.message,
+    });
+    if (message.includes("redirect") || message.includes("allow list") || message.includes("allowlist")) {
+      return { error: "Supabase rejected the recovery callback URL. Add the admin app callback URL under Authentication → URL Configuration → Redirect URLs, then try again." };
+    }
+    if (message.includes("rate limit") || message.includes("too many")) {
+      return { error: "Too many recovery emails were requested. Wait a few minutes before trying again." };
+    }
+    if (message.includes("smtp") || message.includes("email") || message.includes("sending")) {
+      return { error: "Supabase Auth could not deliver the recovery email. Check Authentication → SMTP Settings, the recovery email template, and your provider’s sender/domain verification." };
+    }
+    return { error: `Supabase Auth could not start password recovery (${error.code ?? error.status ?? "request failed"}). Check the Supabase Auth logs for details.` };
+  }
   return { success: true };
 }
 

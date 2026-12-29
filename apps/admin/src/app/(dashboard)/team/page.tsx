@@ -1,5 +1,6 @@
 import { requirePermission } from "@/lib/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { TeamClient } from "./team-client";
 
 export default async function TeamPage() {
@@ -22,6 +23,16 @@ export default async function TeamPage() {
     (profiles ?? []).map((p) => [p.user_id, p]),
   );
 
+  const emailMap = new Map<string, string>();
+  if (userIds.length > 0) {
+    const admin = createServiceRoleClient();
+    const { data: authUsers, error: authUsersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    if (authUsersError) throw new Error(`Could not load team account emails: ${authUsersError.message}`);
+    for (const user of authUsers.users) {
+      if (user.email) emailMap.set(user.id, user.email);
+    }
+  }
+
   const teamMembers = (members ?? []).map((m) => ({
     userId: m.user_id,
     role: m.role,
@@ -29,6 +40,7 @@ export default async function TeamPage() {
     department: m.department ?? null,
     createdAt: m.created_at,
     fullName: profileMap.get(m.user_id)?.full_name ?? "Unknown",
+    email: emailMap.get(m.user_id) ?? null,
     avatarUrl: profileMap.get(m.user_id)?.avatar_url ?? null,
   }));
 

@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Search,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import type { AdminSession } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,7 @@ import {
   changeTeamMemberRole,
   deactivateTeamMember,
   reactivateTeamMember,
+  permanentlyDeleteTeamMember,
 } from "./actions";
 
 interface TeamMember {
@@ -82,6 +84,7 @@ interface TeamMember {
   department: string | null;
   createdAt: string;
   fullName: string;
+  email: string | null;
   avatarUrl: string | null;
 }
 
@@ -172,6 +175,7 @@ export function TeamClient({
   const [newRole, setNewRole] = useState("");
   const [deactivateTarget, setDeactivateTarget] = useState<TeamMember | null>(null);
   const [reactivateTarget, setReactivateTarget] = useState<TeamMember | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TeamMember | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<Invitation | null>(null);
   const [resendTarget, setResendTarget] = useState<Invitation | null>(null);
   const [resetTarget, setResetTarget] = useState<Invitation | null>(null);
@@ -179,12 +183,14 @@ export function TeamClient({
   const canInvite = session.permissions.includes("users.invite");
   const canChangeRole = session.permissions.includes("users.update_role");
   const canDeactivate = session.permissions.includes("users.deactivate");
+  const canPermanentlyDelete = session.role === "super_admin";
 
   const assignableRoles = getAssignableRoles(session.role);
 
   const filteredMembers = members.filter((m) => {
     const matchesSearch =
       m.fullName.toLowerCase().includes(search.toLowerCase()) ||
+      (m.email ?? "").toLowerCase().includes(search.toLowerCase()) ||
       m.userId.toLowerCase().includes(search.toLowerCase());
     const matchesRole = roleFilter === "all" || m.role === roleFilter;
     return matchesSearch && matchesRole;
@@ -257,6 +263,21 @@ export function TeamClient({
       } else {
         toast.success("Member reactivated");
         setReactivateTarget(null);
+        router.refresh();
+      }
+    });
+  }
+
+  function handlePermanentDelete() {
+    if (!deleteTarget) return;
+    startTransition(async () => {
+      const result = await permanentlyDeleteTeamMember(deleteTarget.userId);
+      if (result.error) {
+        toast.error(result.error);
+      } else {
+        if (result.warning) toast.warning(result.warning);
+        else toast.success(`${deleteTarget.fullName} was permanently deleted`);
+        setDeleteTarget(null);
         router.refresh();
       }
     });
@@ -400,8 +421,7 @@ export function TeamClient({
                       </TableCell>
                       <TableCell>
                         {member.userId !== session.userId &&
-                          member.role !== "super_admin" &&
-                          (canChangeRole || canDeactivate) && (
+                          ((member.role !== "super_admin" && (canChangeRole || canDeactivate)) || canPermanentlyDelete) && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-8 w-8">
@@ -437,6 +457,15 @@ export function TeamClient({
                                   >
                                     <RotateCcw className="mr-2 h-4 w-4" />
                                     Reactivate
+                                  </DropdownMenuItem>
+                                )}
+                                {canPermanentlyDelete && (
+                                  <DropdownMenuItem
+                                    onClick={() => setDeleteTarget(member)}
+                                    className="text-red-400 focus:text-red-400"
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Permanently delete
                                   </DropdownMenuItem>
                                 )}
                               </DropdownMenuContent>
@@ -715,6 +744,32 @@ export function TeamClient({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleReactivate}>
               {isPending ? "Reactivating..." : "Reactivate"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !isPending) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Permanently delete this user?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>This permanently removes the Auth account and team membership. Historical records such as tasks, events, expenses, certificates, and audit entries will be retained with the user reference cleared where needed.</p>
+                <div className="rounded-md border border-brand-border bg-brand-bg/50 p-3 text-sm text-brand-text">
+                  <p><strong>Name:</strong> {deleteTarget?.fullName}</p>
+                  <p><strong>Email:</strong> {deleteTarget?.email ?? "Email unavailable"}</p>
+                  <p><strong>Role:</strong> {ROLE_META[deleteTarget?.role ?? ""]?.label ?? deleteTarget?.role}</p>
+                  <p><strong>Department:</strong> {deleteTarget?.department ? DEPT_LABELS[deleteTarget.department] ?? deleteTarget.department : "—"}</p>
+                </div>
+                <p className="font-medium text-red-400">This cannot be undone.</p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handlePermanentDelete} disabled={isPending} className="bg-red-600 hover:bg-red-700">
+              {isPending ? "Deleting..." : "Permanently delete user"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
