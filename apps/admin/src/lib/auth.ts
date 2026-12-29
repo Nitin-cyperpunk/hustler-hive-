@@ -65,7 +65,7 @@ export async function requireAdmin(minRole: AdminRole = "volunteer"): Promise<Ad
   const role = adminUser.role as AdminRole;
 
   if (!hasMinRole(role, minRole)) {
-    redirect("/login");
+    redirect("/access-denied");
   }
 
   const { data: perms } = await supabase
@@ -89,7 +89,7 @@ export async function requirePermission(permission: string): Promise<AdminSessio
   const session = await requireAdmin("member");
 
   if (!session.permissions.includes(permission)) {
-    redirect("/login");
+    redirect("/access-denied");
   }
 
   return session;

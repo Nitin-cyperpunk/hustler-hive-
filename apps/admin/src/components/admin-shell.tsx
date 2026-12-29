@@ -59,7 +59,7 @@ const navItems = [
   { icon: Wallet, label: "Finance", href: "/finance", permission: "budgets.view" },
   { icon: Mail, label: "Email", href: "/email", minRole: "admin" as const },
   { icon: Users, label: "Team & Access", href: "/team", minRole: "admin" as const },
-  { icon: Settings, label: "Settings", href: "/settings", minRole: "admin" as const },
+  { icon: Settings, label: "Settings", href: "/settings", minRole: "admin" as const, permission: "settings.manage" },
   { icon: ScrollText, label: "Audit Logs", href: "/audit-logs", permission: "audit_logs.view" },
 ];
 
