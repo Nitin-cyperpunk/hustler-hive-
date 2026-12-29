@@ -6,6 +6,7 @@ import type { AdminRole } from "@/lib/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { writeAuditLog } from "@/lib/audit";
+import { getAdminUrl } from "@/lib/urls";
 
 const VALID_ROLES = [
   "admin",
@@ -121,10 +122,6 @@ export async function inviteTeamMember(formData: FormData) {
     return { error: invError.message };
   }
 
-  const adminUrl =
-    process.env.NEXT_PUBLIC_ADMIN_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3001");
-
   const { data: invitedUser, error: inviteError } =
     await adminClient.auth.admin.inviteUserByEmail(email, {
       data: {
@@ -132,7 +129,7 @@ export async function inviteTeamMember(formData: FormData) {
         invited_role: role,
         invited_department: department,
       },
-      redirectTo: `${adminUrl}/auth/callback?next=/onboarding`,
+      redirectTo: `${getAdminUrl()}/auth/callback?next=/onboarding`,
     });
 
   if (inviteError) {
@@ -195,10 +192,6 @@ export async function resendInvitation(invitationId: string) {
     return { error: "Invitation not found or already processed." };
   }
 
-  const adminUrl =
-    process.env.NEXT_PUBLIC_ADMIN_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3001");
-
   const { error: inviteError } =
     await adminClient.auth.admin.inviteUserByEmail(inv.email, {
       data: {
@@ -206,7 +199,7 @@ export async function resendInvitation(invitationId: string) {
         invited_role: inv.role,
         invited_department: inv.department,
       },
-      redirectTo: `${adminUrl}/auth/callback?next=/onboarding`,
+      redirectTo: `${getAdminUrl()}/auth/callback?next=/onboarding`,
     });
 
   if (inviteError) {

@@ -15,6 +15,27 @@ export async function completeOnboarding(formData: FormData) {
     return { error: "Not authenticated." };
   }
 
+  const adminClient = createServiceRoleClient();
+  const { data: invitation } = await adminClient
+    .from("invitations")
+    .select("id, email, status, expires_at, accepted_by")
+    .eq("accepted_by", user.id)
+    .maybeSingle();
+  if (!invitation || invitation.email.toLowerCase() !== user.email?.toLowerCase()) {
+    return { error: "This account has no matching team invitation. Ask an administrator to resend it." };
+  }
+  if (invitation.status !== "pending" || new Date(invitation.expires_at).getTime() <= Date.now()) {
+    return { error: "This invitation has expired or was already used. Ask an administrator to resend it." };
+  }
+  const { data: membership } = await adminClient
+    .from("admin_users")
+    .select("status")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!membership || membership.status !== "invited") {
+    return { error: "This team invitation is no longer awaiting activation." };
+  }
+
   const password = (formData.get("password") as string)?.trim();
   const confirmPassword = (formData.get("confirm_password") as string)?.trim();
   const fullName = (formData.get("full_name") as string)?.trim();
@@ -47,8 +68,6 @@ export async function completeOnboarding(formData: FormData) {
     return { error: `Failed to set password: ${pwError.message}` };
   }
 
-  const adminClient = createServiceRoleClient();
-
   const { error: profileError } = await adminClient.from("profiles").upsert({
     user_id: user.id,
     full_name: fullName,
@@ -62,21 +81,26 @@ export async function completeOnboarding(formData: FormData) {
     return { error: `Failed to save profile: ${profileError.message}` };
   }
 
-  const { error: statusError } = await adminClient
+  const { data: activated, error: statusError } = await adminClient
     .from("admin_users")
     .update({ status: "active" })
     .eq("user_id", user.id)
-    .eq("status", "invited");
+    .eq("status", "invited")
+    .select("user_id")
+    .maybeSingle();
 
   if (statusError) {
     return { error: `Failed to activate account: ${statusError.message}` };
   }
+  if (!activated) return { error: "Your invitation could not be activated. Contact a Super Admin." };
 
-  await adminClient
+  const { error: invitationError } = await adminClient
     .from("invitations")
     .update({ status: "accepted" })
     .eq("accepted_by", user.id)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .eq("id", invitation.id);
+  if (invitationError) return { error: `Account activated, but invitation status could not be updated: ${invitationError.message}` };
 
   await writeAuditLog(user.id, {
     action: "invitation.accepted",

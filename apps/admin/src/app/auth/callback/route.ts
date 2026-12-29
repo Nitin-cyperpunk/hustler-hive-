@@ -2,63 +2,71 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@hustlers-hive/shared";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { safeInternalPath } from "@/lib/urls";
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
+  const next = safeInternalPath(searchParams.get("next"));
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/";
+  const tokenHash = searchParams.get("token_hash");
+  const type = searchParams.get("type");
 
-  if (!code) {
-    return NextResponse.redirect(new URL("/login?error=missing_code", origin));
-  }
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!supabaseUrl || !supabaseKey) return NextResponse.redirect(new URL("/login?error=auth_config", origin));
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
-
-  const response = NextResponse.redirect(new URL(next, origin));
-
+  let response = NextResponse.redirect(new URL("/login?error=callback_failed", origin));
   const supabase = createServerClient<Database>(supabaseUrl, supabaseKey, {
     cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
+      getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet) {
-        for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
-        }
+        for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
       },
     },
   });
 
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-
-  if (error) {
-    return NextResponse.redirect(
-      new URL("/login?error=callback_failed", origin),
-    );
+  let authError: { message: string } | null = null;
+  if (code) {
+    ({ error: authError } = await supabase.auth.exchangeCodeForSession(code));
+  } else if (tokenHash && type === "invite") {
+    ({ error: authError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "invite" }));
+  } else {
+    return NextResponse.redirect(new URL("/login?error=invalid_invitation_link", origin));
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  if (authError) return NextResponse.redirect(new URL("/login?error=invitation_expired", origin));
 
-  if (!user) {
-    return NextResponse.redirect(new URL("/login", origin));
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || !user.email) return NextResponse.redirect(new URL("/login?error=callback_failed", origin));
+
+  const adminClient = createServiceRoleClient();
+  const { data: invitation } = await adminClient
+    .from("invitations")
+    .select("id, email, status, expires_at, accepted_by")
+    .eq("accepted_by", user.id)
+    .maybeSingle();
+
+  if (!invitation || invitation.email.toLowerCase() !== user.email.toLowerCase() || invitation.status !== "pending" || new Date(invitation.expires_at).getTime() <= Date.now()) {
+    return NextResponse.redirect(new URL("/login?error=invitation_unavailable", origin));
   }
 
-  const { data: adminUser } = await supabase
+  const { error: linkError } = await adminClient
+    .from("invitations")
+    .update({ accepted_by: user.id })
+    .eq("id", invitation.id)
+    .eq("status", "pending");
+  if (linkError) return NextResponse.redirect(new URL("/login?error=invitation_unavailable", origin));
+
+  const { data: membership } = await adminClient
     .from("admin_users")
     .select("status")
     .eq("user_id", user.id)
-    .single();
+    .maybeSingle();
+  if (!membership || membership.status !== "invited") return NextResponse.redirect(new URL("/login?error=invitation_unavailable", origin));
 
-  if (adminUser?.status === "invited") {
-    // Keep the response created above: it carries the auth cookies written by
-    // exchangeCodeForSession. Replacing it here loses the invited user's session.
-    response.headers.set("Location", new URL("/onboarding", origin).toString());
-  }
-
+  // Change only the redirect destination so the response keeps Supabase's
+  // session cookies written during code exchange or invite-token verification.
+  response.headers.set("Location", new URL("/onboarding", origin).toString());
   return response;
 }
