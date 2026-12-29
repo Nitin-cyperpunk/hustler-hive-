@@ -2,168 +2,83 @@
 
 Built by students. For students. Run by students.
 
-A student-driven technology community based in Nashik, Maharashtra — organizing tech meetups, hackathons, workshops, casual hangouts, and open-source collaborations.
+A student-driven technology community based in Nashik, Maharashtra, organizing meetups, hackathons, workshops, and open-source collaborations. This repository contains the public website, organizer dashboard, shared packages, and Supabase database assets.
 
-## Monorepo structure
+## Repository at a glance
 
-| Path | Description |
-|---|---|
-| `apps/web` | Public community website (Next.js) |
-| `apps/admin` | Organizer dashboard (Next.js) |
-| `packages/ui` | Shared UI components |
-| `packages/shared` | Common types, utilities, Supabase client, and database types |
-| `packages/typescript-config` | Shared TypeScript presets |
-| `supabase/` | Database migrations, config, and seed data |
+| Path | Responsibility |
+| --- | --- |
+| `apps/web` | Public community website, Next.js App Router, port 3000 |
+| `apps/admin` | Organizer dashboard and server actions, port 3001 |
+| `packages/shared` | Shared Supabase clients, environment access, database types, and common types |
+| `packages/ui` | Shared UI exports |
+| `packages/typescript-config` | Shared TypeScript configuration presets |
+| `supabase/migrations` | Ordered database and storage schema migrations |
+| `supabase/config.toml` | Supabase local development configuration |
+| `supabase/seed.sql` | Development seed data; local only |
+| `scripts` | Administrative/bootstrap scripts; review before use |
 
-## Prerequisites
+See [architecture overview](docs/architecture/overview.md) and [repository structure](docs/architecture/repository-structure.md).
 
-- Node.js ≥ 20
-- pnpm ≥ 11
-- Supabase CLI (installed as devDependency, v2.121.0)
-- Docker (optional, for local Supabase)
+## Stack
 
-## Getting started
+- Node.js 20 or newer; pnpm 11.9.0 as declared in the root manifest
+- pnpm workspaces and Turborepo 2
+- Next.js 15 App Router, React 19, and TypeScript 5
+- Tailwind CSS 4, with Radix UI primitives in the admin app
+- Supabase PostgreSQL, Auth, Storage, and RLS; `@supabase/ssr` for cookie-aware clients
 
-```bash
-pnpm install
-cp .env.example .env.local
-# Fill in your Supabase credentials in .env.local
-pnpm dev
-```
+Dependency ranges are declared in each package manifest; see those manifests and `pnpm-lock.yaml` for installed resolutions.
 
-This starts both applications concurrently:
+## Local setup
 
-- Public website: http://localhost:3000
-- Admin panel: http://localhost:3001
+1. Install Node.js 20+ and pnpm 11.9.0. Docker is needed when running the local Supabase stack.
+2. Fork and clone the repository using the [contributor workflow](CONTRIBUTING.md).
+3. Install dependencies and create local settings:
 
-## Environment setup
+   ```bash
+   pnpm install
+   cp .env.example .env.local
+   ```
 
-Copy `.env.example` to `.env.local` and configure:
+4. Fill in local or development Supabase values in `.env.local`. `SUPABASE_SERVICE_ROLE_KEY` is server-only. Never use production credentials for local development. The example includes bootstrap variables; use them only for the documented one-time local bootstrap and remove them afterwards.
+5. Start the apps with `pnpm dev`. The site is at `http://localhost:3000`; the dashboard is at `http://localhost:3001`.
 
-| Variable | Where | Description |
-|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Browser + server | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser + server | Supabase publishable (anon) key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server only | Service-role key — never expose to browser |
-| `NEXT_PUBLIC_SITE_URL` | Browser | Public website URL |
-| `NEXT_PUBLIC_ADMIN_URL` | Browser | Admin dashboard URL |
+The tracked `.env.example` currently does not provide a complete standalone local Supabase setup. See [local setup](docs/development/local-setup.md) for variable scope and the database workflow.
 
-Get keys from: Supabase Dashboard → Project Settings → API
+## Commands
 
-## Scripts
+Run from the repository root:
 
-| Command | Description |
-|---|---|
-| `pnpm dev` | Start all apps in development mode |
-| `pnpm build` | Production build for all apps and packages |
-| `pnpm lint` | Lint all apps and packages |
-| `pnpm typecheck` | Run TypeScript type checking |
-| `pnpm format` | Format code |
-| `pnpm clean` | Remove build artifacts |
+| Command | Purpose |
+| --- | --- |
+| `pnpm install` | Install workspace dependencies |
+| `pnpm dev` | Start workspace development tasks |
+| `pnpm build` | Build workspace packages and applications |
+| `pnpm lint` | Run configured workspace lint tasks |
+| `pnpm typecheck` | Run TypeScript checks |
+| `pnpm format` | Run configured format tasks (no package currently declares a `format` script) |
+| `pnpm clean` | Run workspace cleanup tasks |
 
-## Tech stack
+There is no `test` script or unit, integration, or browser test setup declared in the checked-in package manifests. Do not report automated tests as passing when none ran. Details are in [testing](docs/development/testing.md).
 
-- **Monorepo**: pnpm workspaces + Turborepo
-- **Framework**: Next.js 15 (App Router)
-- **Language**: TypeScript (strict mode)
-- **Styling**: Tailwind CSS
-- **Icons**: Lucide React
-- **Backend**: Supabase (PostgreSQL, Auth, Storage, RLS)
-- **Auth**: `@supabase/ssr` with cookie-based server clients
+## Supabase and data safety
 
-## Database schema (Phase 1)
+The migration history covers organizer roles and permissions, profiles and invitations, events and event images, projects, gallery images, site settings, audit logs, certificates, and later team/operations data. SQL migrations also define constraints, indexes, functions, triggers, RLS policies, and the `community-media` Storage bucket. Inspect migrations for exact current behavior; the standalone `supabase/fix_migration.sql` is not part of the ordered migration stream.
 
-### Tables
-
-| Table | Purpose |
-|---|---|
-| `admin_users` | Authorized organizers and roles (super_admin, admin, editor) |
-| `events` | Community events with status workflow (draft → published → completed) |
-| `event_images` | Gallery images per event |
-| `projects` | Community and member projects |
-| `gallery_images` | Community photo gallery (optionally linked to events) |
-| `site_settings` | Editable website content (single-row validated JSONB) |
-
-### Row Level Security
-
-All tables have RLS enabled with policies enforcing:
-
-- **Public visitors**: can only read published/completed content
-- **Editors**: can create and update content
-- **Admins**: can delete content and manage most resources
-- **Super admins**: full access including organizer management
-
-Authorization is checked via `public.is_admin(role)` — a `SECURITY DEFINER` function that queries `admin_users` directly, avoiding recursive RLS.
-
-### Storage
-
-Bucket `community-media` (public reads, organizer-only writes):
-
-- `events/{event-id}/{filename}` — event covers and gallery
-- `projects/{project-id}/{filename}` — project covers
-- `gallery/{filename}` — community gallery
-- 10 MB file size limit
-- Allowed: JPEG, PNG, WebP, GIF, SVG
-
-## Supabase workflows
-
-### Apply migrations (hosted project)
+For local-only database work, start Docker and use:
 
 ```bash
-npx supabase db push
+pnpm exec supabase start
+pnpm exec supabase db reset
 ```
 
-### Apply migrations (local Docker)
+Reset is destructive to the local database and applies migrations plus `supabase/seed.sql`. Never point it at production. Create migrations with `pnpm exec supabase migration new descriptive_name`; see [migration guidelines](docs/database/migration-guidelines.md) before changing schema, RLS, or Storage.
 
-```bash
-npx supabase start
-npx supabase db reset
-```
+## Contributing
 
-### Generate TypeScript types
+External contributors should fork the official repository, work on a feature branch, and open a pull request to `main`. Direct pushes to official `main` are not the contributor workflow. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then review [coding standards](docs/development/coding-standards.md), [database migration guidelines](docs/database/migration-guidelines.md), [security guidance](docs/security/security-guidelines.md), and the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
 
-```bash
-# From remote project:
-npx supabase gen types typescript --project-id <project-id> > packages/shared/src/database.types.ts
+## Community
 
-# From local instance:
-npx supabase gen types typescript --local > packages/shared/src/database.types.ts
-```
-
-### Provision the first admin
-
-After signing up through Supabase Auth:
-
-```sql
-INSERT INTO public.admin_users (user_id, role)
-VALUES ('<your-auth-user-uuid>', 'super_admin');
-```
-
-This must be done via the Supabase SQL editor or a direct database connection. There is no public admin registration.
-
-### Create the storage bucket
-
-The bucket is created by migration `20261023000700_create_storage_bucket.sql`. If applying manually:
-
-```sql
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('community-media', 'community-media', TRUE, 10485760,
-  ARRAY['image/jpeg','image/png','image/webp','image/gif','image/svg+xml']);
-```
-
-## Security assumptions
-
-- Service-role key is never exposed to browser code
-- All authorization checks use the `admin_users` table (not user metadata)
-- RLS is enabled on every application table
-- Storage policies verify organizer roles before allowing uploads
-- The `is_admin()` helper uses `SECURITY DEFINER` with `SET search_path = ''`
-- Editors cannot promote themselves to admin or super_admin
-- Public users cannot access drafts or perform mutations
-
-## Phases
-
-- **Phase 0** — Monorepo foundation ✓
-- **Phase 1** — Supabase backend foundation ✓
-- **Phase 2** — Admin dashboard and content management
-- **Phase 3+** — Public website, community features
+Community destinations are managed in site settings and app configuration. This repository does not establish a canonical contribution discussion or support URL; use the official repository’s Issues and Discussions, if enabled, for project questions. For suspected vulnerabilities, follow [security reporting guidance](docs/security/security-guidelines.md) and do not post exploitable details publicly.

@@ -19,9 +19,25 @@ export default function LoginPage() {
     if (!window.location.hash.includes("access_token=")) return;
     let cancelled = false;
     async function finishInvite() {
-      const supabase = createClient();
-      const { data: { session } } = await supabase.auth.getSession();
+      const fragment = new URLSearchParams(window.location.hash.slice(1));
+      const accessToken = fragment.get("access_token");
+      const refreshToken = fragment.get("refresh_token");
+      const authError = fragment.get("error_description") || fragment.get("error");
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      if (authError) {
+        if (!cancelled) setError("This invitation link is invalid or expired. Ask an administrator to resend it.");
+        return;
+      }
+      const supabase = createClient();
+      let session = (await supabase.auth.getSession()).data.session;
+      if (!session && accessToken && refreshToken) {
+        const { data, error: sessionError } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+        if (sessionError) {
+          if (!cancelled) setError("This invitation link is invalid or expired. Ask an administrator to resend it.");
+          return;
+        }
+        session = data.session;
+      }
       if (!session) {
         if (!cancelled) setError("This invitation link is invalid or expired. Ask an administrator to resend it.");
         return;
