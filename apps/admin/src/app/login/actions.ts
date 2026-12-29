@@ -3,6 +3,31 @@
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { writeAuditLog } from "@/lib/audit";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+
+export async function getInviteActivationState() {
+  const supabase = await createServerSupabaseClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user?.email) return { invited: false };
+
+  const adminClient = createServiceRoleClient();
+  const { data: membership } = await adminClient
+    .from("admin_users")
+    .select("status")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (membership?.status !== "invited") return { invited: false };
+
+  const { data: invitation } = await adminClient
+    .from("invitations")
+    .select("id, email, status, expires_at")
+    .eq("accepted_by", user.id)
+    .maybeSingle();
+  if (!invitation || invitation.email.toLowerCase() !== user.email.toLowerCase() || invitation.status !== "pending" || new Date(invitation.expires_at).getTime() <= Date.now()) {
+    return { invited: false, error: "This invitation has expired or was revoked. Ask an administrator to send a new invitation." };
+  }
+  return { invited: true };
+}
 
 export async function login(formData: FormData) {
   const email = formData.get("email") as string;

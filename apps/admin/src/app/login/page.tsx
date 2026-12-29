@@ -1,16 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Hexagon, LogIn, Loader2, AlertCircle } from "lucide-react";
-import { login } from "./actions";
+import { createClient } from "@hustlers-hive/shared/supabase/client";
+import { getInviteActivationState, login } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!window.location.hash.includes("access_token=")) return;
+    let cancelled = false;
+    async function finishInvite() {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      if (!session) {
+        if (!cancelled) setError("This invitation link is invalid or expired. Ask an administrator to resend it.");
+        return;
+      }
+      const result = await getInviteActivationState();
+      if (result.invited) router.replace("/onboarding");
+      else if (!cancelled) setError(result.error ?? "This account is not waiting for invitation activation.");
+    }
+    void finishInvite();
+    return () => { cancelled = true; };
+  }, [router]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
