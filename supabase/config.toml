@@ -164,8 +164,8 @@ site_url = "http://localhost:3001"
 additional_redirect_urls = [
   "http://localhost:3001/auth/callback",
   "http://127.0.0.1:3000",
-  "https://hustlers-hive-admin.vercel.app/auth/callback?next=/reset-password",
-  "https://hustlers-hive-admin.vercel.app/auth/callback?next=/onboarding",
+  "https://hustler-hive-admin.vercel.app/auth/callback?next=/reset-password",
+  "https://hustler-hive-admin.vercel.app/auth/callback?next=/onboarding",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
