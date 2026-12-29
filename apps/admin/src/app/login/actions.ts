@@ -4,6 +4,32 @@ import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { writeAuditLog } from "@/lib/audit";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { getAdminUrl } from "@/lib/urls";
+
+export async function requestPasswordReset(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!email) return { error: "Enter your account email." };
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${getAdminUrl()}/auth/callback?next=/reset-password`,
+  });
+  if (error) return { error: "Could not send the recovery email. Check Supabase Auth email settings and try again." };
+  return { success: true };
+}
+
+export async function setNewPassword(formData: FormData) {
+  const password = String(formData.get("password") ?? "");
+  const confirmation = String(formData.get("confirm_password") ?? "");
+  if (password.length < 12) return { error: "Use at least 12 characters for your new password." };
+  if (password !== confirmation) return { error: "The passwords do not match." };
+  const supabase = await createServerSupabaseClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Your recovery session expired. Request a new password reset email." };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: `Password update failed: ${error.message}` };
+  await supabase.auth.signOut({ scope: "global" });
+  redirect("/login?password_reset=success");
+}
 
 export async function getInviteActivationState() {
   const supabase = await createServerSupabaseClient();

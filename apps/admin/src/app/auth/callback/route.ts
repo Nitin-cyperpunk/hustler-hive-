@@ -31,6 +31,8 @@ export async function GET(request: NextRequest) {
     ({ error: authError } = await supabase.auth.exchangeCodeForSession(code));
   } else if (tokenHash && type === "invite") {
     ({ error: authError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "invite" }));
+  } else if (tokenHash && type === "recovery") {
+    ({ error: authError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" }));
   } else {
     return NextResponse.redirect(new URL("/login?error=invalid_invitation_link", origin));
   }
@@ -39,6 +41,11 @@ export async function GET(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user || !user.email) return NextResponse.redirect(new URL("/login?error=callback_failed", origin));
+
+  if (next === "/reset-password") {
+    response.headers.set("Location", new URL("/reset-password", origin).toString());
+    return response;
+  }
 
   const adminClient = createServiceRoleClient();
   const { data: invitation } = await adminClient
