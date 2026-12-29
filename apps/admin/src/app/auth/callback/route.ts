@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!supabaseUrl || !supabaseKey) return NextResponse.redirect(new URL("/login?error=auth_config", origin));
 
-  let response = NextResponse.redirect(new URL("/login?error=callback_failed", origin));
+  const response = NextResponse.redirect(new URL(next, origin));
   const supabase = createServerClient<Database>(supabaseUrl, supabaseKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
