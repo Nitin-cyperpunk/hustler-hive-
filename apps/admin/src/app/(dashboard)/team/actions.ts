@@ -284,7 +284,7 @@ export async function removeUnfinishedInvite(invitationId: string) {
   if (invitedUserId) {
     const { data: member } = await adminClient.from("admin_users")
       .select("status").eq("user_id", invitedUserId).maybeSingle();
-    if (member && member.status !== "invited") {
+    if (!member || member.status !== "invited") {
       return { error: "This account is already active. Deactivate it through Team Management instead." };
     }
     const { error: unlinkError } = await adminClient.from("invitations")
@@ -309,6 +309,49 @@ export async function removeUnfinishedInvite(invitationId: string) {
     targetId: invitation.id,
     metadata: { email: invitation.email },
   });
+  revalidatePath("/team");
+  return { success: true };
+}
+
+export async function resetAndResendInvitation(invitationId: string) {
+  const session = await requirePermission("users.invite");
+  const adminClient = createServiceRoleClient();
+  const { data: oldInvite } = await adminClient.from("invitations")
+    .select("id, email, full_name, role, department, status")
+    .eq("id", invitationId).single();
+  if (!oldInvite || oldInvite.status !== "pending") return { error: "Invitation is no longer pending." };
+
+  const cleanup = await removeUnfinishedInvite(invitationId);
+  if ("error" in cleanup) return cleanup;
+
+  const { data: invite, error: insertError } = await adminClient.from("invitations").insert({
+    email: oldInvite.email,
+    full_name: oldInvite.full_name,
+    role: oldInvite.role,
+    department: oldInvite.department,
+    invited_by: session.userId,
+  }).select("id").single();
+  if (insertError || !invite) return { error: insertError?.message ?? "Could not create a fresh invitation." };
+
+  const { data: authInvite, error: sendError } = await adminClient.auth.admin.inviteUserByEmail(oldInvite.email, {
+    data: { full_name: oldInvite.full_name, invited_role: oldInvite.role, invited_department: oldInvite.department },
+    redirectTo: `${getAdminUrl()}/auth/callback?next=/onboarding`,
+  });
+  if (sendError || !authInvite?.user) {
+    await adminClient.from("invitations").update({ status: "revoked" }).eq("id", invite.id);
+    return { error: `Could not send a fresh invitation: ${sendError?.message ?? "Supabase returned no user."}` };
+  }
+
+  const { error: profileError } = await adminClient.from("profiles").upsert({ user_id: authInvite.user.id, full_name: oldInvite.full_name });
+  const { error: memberError } = await adminClient.from("admin_users").upsert({
+    user_id: authInvite.user.id,
+    role: oldInvite.role,
+    department: oldInvite.department,
+    status: "invited",
+  });
+  if (profileError || memberError) return { error: `Fresh email sent, but account setup needs attention: ${(profileError ?? memberError)?.message}` };
+  await adminClient.from("invitations").update({ accepted_by: authInvite.user.id }).eq("id", invite.id);
+  await writeAuditLog(session.userId, { action: "invitation.resent", targetType: "invitation", targetId: invite.id, metadata: { email: oldInvite.email, reset_previous_account: true } });
   revalidatePath("/team");
   return { success: true };
 }

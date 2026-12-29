@@ -67,7 +67,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   inviteTeamMember,
-  resendInvitation,
+  resetAndResendInvitation,
   revokeInvitation,
   removeUnfinishedInvite,
   changeTeamMemberRole,
@@ -95,6 +95,7 @@ interface Invitation {
   expires_at: string;
   created_at: string;
   activation_started_at: string | null;
+  accepted_by: string | null;
 }
 
 const ROLE_META: Record<string, { label: string; icon: typeof Shield; color: string }> = {
@@ -207,11 +208,11 @@ export function TeamClient({
   function handleResend() {
     if (!resendTarget) return;
     startTransition(async () => {
-      const result = await resendInvitation(resendTarget.id);
+      const result = await resetAndResendInvitation(resendTarget.id);
       if (result.error) {
         toast.error(result.error);
       } else {
-        toast.success("Invitation resent");
+        toast.success("Unfinished account reset and a fresh invitation was sent");
         setResendTarget(null);
         router.refresh();
       }
@@ -515,7 +516,7 @@ export function TeamClient({
                               size="icon"
                               className="h-8 w-8 text-brand-muted hover:text-brand-cyan"
                               onClick={() => setResendTarget(inv)}
-                              title="Resend invitation"
+                              title="Reset unfinished invite and send a fresh invitation"
                             >
                               <RefreshCw className="h-3.5 w-3.5" />
                             </Button>
@@ -527,7 +528,7 @@ export function TeamClient({
                             >
                               Revoke
                             </Button>
-                            {inv.activation_started_at && (
+                            {inv.accepted_by && (
                               <Button variant="ghost" size="sm" onClick={() => setResetTarget(inv)} className="text-amber-400 hover:text-amber-300">
                                 Reset
                               </Button>
