@@ -17,10 +17,10 @@ export function HomeClient({
     <SmoothScroll>
       {/* 1. Hero */}
       <HeroSection />
-      {/* 2. Community Status — "The Hive is recharging" */}
-      <CommunityStatus />
-      {/* 3. Events + 4. Projects (passed as children from server component) */}
+      {/* 2. Events + 3. Projects (passed as children from server component) */}
       {children}
+      {/* 4. Community Status — "The Hive is recharging" */}
+      <CommunityStatus />
       {/* 5. Hackathons — "In planning phase" */}
       <HackathonSection />
       {/* 6. Community — "Find your people" */}
