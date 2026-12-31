@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Coffee } from "lucide-react";
+import { Coffee } from "lucide-react";
 import { ScrollReveal } from "@/components/motion/scroll-reveal";
 import { ILLUSTRATIONS } from "@/lib/assets";
 
@@ -81,19 +80,6 @@ export function TeamSection() {
             Core team profiles will appear here when they&apos;re ready to be
             shared.
           </p>
-        </ScrollReveal>
-
-        {/* CTA */}
-        <ScrollReveal delay={0.35}>
-          <div className="mt-8 text-center">
-            <Link
-              href="/community"
-              className="group inline-flex items-center gap-2 rounded-lg border border-brand-border px-6 py-3 text-sm font-semibold text-brand-text transition-colors hover:border-brand-cyan/40 hover:text-brand-cyan"
-            >
-              Follow the Community
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </div>
         </ScrollReveal>
       </div>
     </section>

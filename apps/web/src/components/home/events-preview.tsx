@@ -28,8 +28,7 @@ export function EventsPreview({ events }: { events: Event[] }) {
             </ScrollReveal>
             <ScrollReveal delay={0.15}>
               <p className="mt-3 max-w-lg text-brand-muted">
-                We&apos;re lining up opportunities to meet, learn, share ideas,
-                and build alongside fellow student technologists.
+                Meetups, workshops, and community events in Nashik.
               </p>
             </ScrollReveal>
           </div>
@@ -48,28 +47,11 @@ export function EventsPreview({ events }: { events: Event[] }) {
 
         {events.length === 0 ? (
           <ScrollReveal delay={0.2}>
-            <div className="mt-12 rounded-2xl border border-brand-border bg-brand-surface/30 p-10 text-center sm:p-14">
-              <Calendar className="mx-auto h-10 w-10 text-brand-cyan/30" />
-              <h3 className="mt-4 text-lg font-semibold">
-                Our next meetup is taking shape.
-              </h3>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-brand-muted">
-                The team is lining up the next set of community events. Check
-                back soon, or join the community to hear about new plans.
+            <div className="mt-8 rounded-xl border border-brand-border bg-brand-surface/30 px-6 py-8 text-center">
+              <Calendar className="mx-auto h-8 w-8 text-brand-cyan/30" />
+              <p className="mt-3 text-sm text-brand-muted">
+                No upcoming events announced. Check back soon.
               </p>
-              <span className="mt-5 inline-flex items-center gap-2 rounded-full border border-brand-cyan/20 bg-brand-cyan/5 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-brand-cyan">
-                <span className="h-1.5 w-1.5 rounded-full bg-brand-cyan animate-pulse" />
-                Events being lined up
-              </span>
-              <div className="mt-6">
-                <Link
-                  href="/community"
-                  className="group inline-flex items-center gap-2 rounded-lg bg-brand-cyan px-5 py-2.5 text-sm font-semibold text-brand-bg transition-all hover:shadow-lg hover:shadow-brand-cyan/20"
-                >
-                  Join the Community
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </Link>
-              </div>
             </div>
           </ScrollReveal>
         ) : (

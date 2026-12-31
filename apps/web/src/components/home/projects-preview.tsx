@@ -25,8 +25,7 @@ export function ProjectsPreview({ projects }: { projects: Project[] }) {
             </ScrollReveal>
             <ScrollReveal delay={0.15}>
               <p className="mt-3 max-w-lg text-brand-muted">
-                We&apos;re making space for students to experiment, collaborate
-                on open source, and showcase the things they build.
+                Projects built by students in the Hustlers Hive community.
               </p>
             </ScrollReveal>
           </div>
@@ -43,23 +42,11 @@ export function ProjectsPreview({ projects }: { projects: Project[] }) {
 
         {projects.length === 0 ? (
           <ScrollReveal delay={0.2}>
-            <div className="mt-12 rounded-2xl border border-brand-border bg-brand-surface/30 p-10 text-center sm:p-14">
-              <FolderGit2 className="mx-auto h-10 w-10 text-brand-cyan/30" />
-              <h3 className="mt-4 text-lg font-semibold">
-                Your next project could start here.
-              </h3>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-brand-muted">
-                We&apos;re making space for students to experiment, collaborate
-                on open source, and showcase the things they build.
+            <div className="mt-8 rounded-xl border border-brand-border bg-brand-surface/30 px-6 py-8 text-center">
+              <FolderGit2 className="mx-auto h-8 w-8 text-brand-cyan/30" />
+              <p className="mt-3 text-sm text-brand-muted">
+                No projects published yet.
               </p>
-              <div className="mt-6">
-                <Link
-                  href="/community"
-                  className="inline-flex items-center gap-2 rounded-lg border border-brand-border px-5 py-2.5 text-sm font-semibold text-brand-text transition-colors hover:border-brand-cyan/40 hover:text-brand-cyan"
-                >
-                  Join the Community
-                </Link>
-              </div>
             </div>
           </ScrollReveal>
         ) : (

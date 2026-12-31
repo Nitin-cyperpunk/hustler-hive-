@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
-import { NASHIK, TEXTURES, ILLUSTRATIONS, ICONS, BRAND } from "@/lib/assets";
+import { NASHIK, TEXTURES, ILLUSTRATIONS } from "@/lib/assets";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://hustlerhive.vercel.app";
@@ -18,35 +18,26 @@ export const metadata: Metadata = {
 
 const values = [
   {
-    icon: ICONS.features.community,
     title: "Student-Led",
-    desc: "Everything is organized, built, and maintained by students — for students.",
+    desc: "Students organize and lead our community events.",
     color: "text-brand-cyan",
   },
   {
-    icon: ICONS.features.code,
     title: "Open Source",
-    desc: "Our code, our content, and our learnings are open for everyone.",
+    desc: "We create opportunities for students to explore and contribute to open source.",
     color: "text-brand-yellow",
   },
   {
-    icon: ICONS.features.workshop,
     title: "Inclusive",
-    desc: "No gatekeeping. Beginners and experienced builders learn together.",
+    desc: "We welcome students with different levels of experience.",
     color: "text-brand-cyan",
   },
   {
-    icon: ICONS.features.location,
     title: "Nashik-First",
-    desc: "Rooted locally, connected globally. We're proud of where we come from.",
+    desc: "We host student tech events in Nashik and connect with the wider developer community.",
     color: "text-brand-yellow",
   },
 ];
-
-const iconFilter =
-  "invert(78%) sepia(47%) saturate(1000%) hue-rotate(150deg) brightness(100%)";
-const iconFilterYellow =
-  "invert(82%) sepia(60%) saturate(500%) hue-rotate(5deg) brightness(105%)";
 
 export default function AboutPage() {
   return (
@@ -77,10 +68,7 @@ export default function AboutPage() {
               <span className="text-brand-yellow">collaboration</span>
             </h1>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-brand-muted">
-              Hustlers Hive started as a small group of students in Nashik who
-              believed that the best way to learn technology is to build things
-              together. Today, we&apos;re a growing community of makers, builders,
-              and dreamers.
+              A student-led technology community based in Nashik, India.
             </p>
           </div>
         </section>
@@ -88,46 +76,27 @@ export default function AboutPage() {
         {/* Mission */}
         <section className="bg-brand-bg-secondary py-16 sm:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
+            <div className="mx-auto max-w-4xl">
               <div>
                 <h2 className="text-3xl font-bold tracking-tight">
                   Our Mission
                 </h2>
                 <p className="mt-4 leading-relaxed text-brand-muted">
-                  To create an inclusive space where students can explore technology,
-                  collaborate on real projects, and develop skills that matter —
-                  regardless of their college, branch, or experience level.
+                  We organize hands-on technology events in Nashik where
+                  students can learn, collaborate, and build projects.
                 </p>
-                <ul className="mt-6 space-y-3">
-                  {[
-                    { text: "Organize hands-on tech events and workshops", icon: ICONS.features.events },
-                    { text: "Build and ship open-source projects together", icon: ICONS.features.projects },
-                    { text: "Connect students with mentors and opportunities", icon: ICONS.features.community },
-                    { text: "Represent Nashik in the wider tech community", icon: ICONS.features.location },
-                  ].map((item) => (
-                    <li key={item.text} className="flex items-start gap-3 text-brand-muted">
-                      <Image
-                        src={item.icon}
-                        alt=""
-                        width={16}
-                        height={16}
-                        className="mt-0.5 h-4 w-4 shrink-0"
-                        style={{ filter: iconFilter }}
-                      />
-                      {item.text}
-                    </li>
+                <div className="mt-7 grid gap-x-6 gap-y-5 sm:grid-cols-2">
+                  {values.map((value) => (
+                    <div key={value.title}>
+                      <h3 className={`text-sm font-semibold ${value.color}`}>
+                        {value.title}
+                      </h3>
+                      <p className="mt-1 text-sm leading-relaxed text-brand-muted">
+                        {value.desc}
+                      </p>
+                    </div>
                   ))}
-                </ul>
-              </div>
-              <div className="relative overflow-hidden rounded-xl">
-                <Image
-                  src={NASHIK.godavariGhats}
-                  alt="AI-generated cinematic view of Godavari ghats, Nashik"
-                  width={600}
-                  height={400}
-                  className="h-80 w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-linear-to-t from-brand-bg/60 to-transparent" />
+                </div>
               </div>
             </div>
           </div>
@@ -168,49 +137,10 @@ export default function AboutPage() {
                   Rooted in <span className="text-brand-yellow">Nashik</span>
                 </h2>
                 <p className="mt-4 leading-relaxed text-brand-muted">
-                  Our city sits on the banks of the Godavari — a place of ancient
-                  temples and new ambitions. We believe Nashik&apos;s student tech
-                  scene deserves a spotlight, and we&apos;re building it.
-                </p>
-                <p className="mt-4 leading-relaxed text-brand-muted">
-                  From campus labs to community meetups, we&apos;re creating the
-                  infrastructure for student technologists to thrive right here.
+                  We bring Nashik students together to learn, build projects, and
+                  connect with the wider technology community.
                 </p>
               </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Values */}
-        <section className="bg-brand-bg-secondary py-16 sm:py-24">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h2 className="text-center text-3xl font-bold tracking-tight">
-              What drives us
-            </h2>
-            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {values.map((value) => (
-                <div
-                  key={value.title}
-                  className="rounded-xl border border-brand-border bg-brand-surface/50 p-6"
-                >
-                  <div className="mb-3 inline-flex rounded-lg bg-brand-cyan/10 p-2">
-                    <Image
-                      src={value.icon}
-                      alt=""
-                      width={20}
-                      height={20}
-                      className="h-5 w-5"
-                      style={{
-                        filter: value.color.includes("yellow") ? iconFilterYellow : iconFilter,
-                      }}
-                    />
-                  </div>
-                  <h3 className={`text-lg font-semibold ${value.color}`}>{value.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-brand-muted">
-                    {value.desc}
-                  </p>
-                </div>
-              ))}
             </div>
           </div>
         </section>
@@ -230,34 +160,16 @@ export default function AboutPage() {
             aria-hidden="true"
           />
           <div className="relative mx-auto max-w-3xl px-4 text-center sm:px-6">
-            <Image
-              src={BRAND.logoFull}
-              alt=""
-              width={80}
-              height={80}
-              className="mx-auto mb-6 h-20 w-20"
-              aria-hidden="true"
-            />
             <h2 className="text-3xl font-bold tracking-tight">
-              Want to be part of the hive?
+              Build with us.
             </h2>
-            <p className="mt-4 text-brand-muted">
-              We&apos;re always looking for curious minds. Join us and let&apos;s
-              build something together.
-            </p>
-            <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
+            <div className="mt-7">
               <Link
                 href="/community"
                 className="group inline-flex items-center gap-2 rounded-lg bg-brand-cyan px-6 py-3 text-sm font-semibold text-brand-bg transition-all hover:shadow-lg hover:shadow-brand-cyan/20"
               >
                 Join the Community
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-              <Link
-                href="/contact"
-                className="inline-flex items-center rounded-lg border border-brand-border px-6 py-3 text-sm font-semibold text-brand-text transition-colors hover:border-brand-cyan/30 hover:text-brand-cyan"
-              >
-                Contact Us
               </Link>
             </div>
           </div>
