@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { ArrowRight, MessageCircle, Github, Users, Heart } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, MessageCircle } from "lucide-react";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { getSiteSettings } from "@/lib/supabase/queries";
-import { ICONS, TEXTURES, BRAND } from "@/lib/assets";
+import { ICONS, TEXTURES } from "@/lib/assets";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://hustlerhive.vercel.app";
@@ -18,31 +19,51 @@ export const metadata: Metadata = {
 
 export const revalidate = 60;
 
+function getValidWhatsAppInvite(value?: string): string | null {
+  if (!value) return null;
+
+  try {
+    const url = new URL(value);
+    const allowedHosts = ["chat.whatsapp.com", "wa.me"];
+    return url.protocol === "https:" && allowedHosts.includes(url.hostname)
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+const socialChannels = [
+  {
+    key: "linkedin",
+    label: "LinkedIn",
+    description: "Community news and event updates.",
+    icon: ICONS.social.linkedin,
+  },
+  {
+    key: "x",
+    label: "X",
+    description: "Short updates from the community.",
+    icon: ICONS.social.x,
+  },
+] as const;
+
 export default async function CommunityPage() {
   const settings = await getSiteSettings();
-  const whatsappUrl = settings.whatsapp_invite_url;
+  const whatsappUrl = getValidWhatsAppInvite(settings.whatsapp_invite_url);
   const socials = settings.social_links ?? {};
 
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
       <main className="flex-1">
-        {/* Hero */}
-        <section className="relative py-16 sm:py-24">
+        <section className="relative overflow-hidden py-16 sm:py-20">
           <div
             className="pointer-events-none absolute inset-0 opacity-10"
             style={{ backgroundImage: `url(${TEXTURES.cyanGlow})`, backgroundSize: "cover" }}
           />
           <div className="pointer-events-none absolute inset-0 bg-brand-bg/80" />
           <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <Image
-              src={BRAND.logoFull}
-              alt=""
-              width={64}
-              height={64}
-              className="mb-4 h-16 w-16"
-              aria-hidden="true"
-            />
             <p className="text-sm font-semibold uppercase tracking-widest text-brand-cyan">
               Community
             </p>
@@ -51,154 +72,66 @@ export default async function CommunityPage() {
             </h1>
             <p className="mt-4 max-w-2xl text-lg text-brand-muted">
               {settings.community_intro ||
-                "Whether you're just starting out or you've been coding for years — you belong here. Connect, collaborate, and grow with us."}
+                "Connect with Nashik students who are learning, building, and sharing ideas in tech."}
             </p>
+            {whatsappUrl ? (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-7 inline-flex items-center gap-2 rounded-lg bg-brand-cyan px-6 py-3 text-sm font-semibold text-brand-bg transition-colors hover:bg-cyan-300"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Join the Community
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            ) : (
+              <p className="mt-6 text-sm text-brand-muted">
+                The WhatsApp invite is unavailable right now. Please use the
+                contact page to request access.
+                <Link className="ml-1 text-brand-cyan hover:underline" href="/contact">
+                  Contact us
+                </Link>
+              </p>
+            )}
           </div>
         </section>
 
-        {/* Join channels */}
-        <section className="bg-brand-bg-secondary py-16 sm:py-24">
+        <section id="channels" className="bg-brand-bg-secondary py-12 sm:py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h2 className="text-2xl font-bold">Ways to connect</h2>
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {whatsappUrl && (
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group rounded-xl border border-brand-border bg-brand-surface/50 p-6 transition-all hover:-translate-y-1 hover:border-green-400/30 hover:shadow-lg hover:shadow-green-400/5"
-                >
-                  <div className="mb-4 inline-flex rounded-lg bg-green-400/10 p-2.5">
-                    <MessageCircle className="h-5 w-5 text-green-400" />
-                  </div>
-                  <h3 className="font-semibold">WhatsApp Group</h3>
-                  <p className="mt-1 text-sm text-brand-muted">
-                    Our primary space for quick updates, event announcements, and casual
-                    tech discussions.
-                  </p>
-                  <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-green-400">
-                    Join now <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </a>
-              )}
+            <h2 className="text-2xl font-bold">Follow the community</h2>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              {socialChannels.map((channel) => {
+                const url = socials[channel.key];
+                if (!url) return null;
 
-              {socials.github && (
-                <a
-                  href={socials.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group rounded-xl border border-brand-border bg-brand-surface/50 p-6 transition-all hover:-translate-y-1 hover:border-brand-text/30 hover:shadow-lg hover:shadow-brand-text/5"
-                >
-                  <div className="mb-4 inline-flex rounded-lg bg-brand-text/10 p-2.5">
-                    <Github className="h-5 w-5 text-brand-text" />
-                  </div>
-                  <h3 className="font-semibold">GitHub</h3>
-                  <p className="mt-1 text-sm text-brand-muted">
-                    Explore our repositories, contribute to projects, and open issues.
-                  </p>
-                  <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-text">
-                    View repos <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </a>
-              )}
-
-              {socials.instagram && (
-                <a
-                  href={socials.instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group rounded-xl border border-brand-border bg-brand-surface/50 p-6 transition-all hover:-translate-y-1 hover:border-pink-400/30 hover:shadow-lg hover:shadow-pink-400/5"
-                >
-                  <div className="mb-4 inline-flex rounded-lg bg-pink-400/10 p-2.5">
-                    <Image src={ICONS.social.instagram} alt="" width={20} height={20} className="h-5 w-5" />
-                  </div>
-                  <h3 className="font-semibold">Instagram</h3>
-                  <p className="mt-1 text-sm text-brand-muted">
-                    Follow us for event recaps, behind-the-scenes, and community highlights.
-                  </p>
-                  <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-pink-400">
-                    Follow us <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </a>
-              )}
-
-              {socials.linkedin && (
-                <a
-                  href={socials.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group rounded-xl border border-brand-border bg-brand-surface/50 p-6 transition-all hover:-translate-y-1 hover:border-blue-400/30 hover:shadow-lg hover:shadow-blue-400/5"
-                >
-                  <div className="mb-4 inline-flex rounded-lg bg-blue-400/10 p-2.5">
-                    <Image src={ICONS.social.linkedin} alt="" width={20} height={20} className="h-5 w-5" />
-                  </div>
-                  <h3 className="font-semibold">LinkedIn</h3>
-                  <p className="mt-1 text-sm text-brand-muted">
-                    Connect professionally and stay updated on community milestones.
-                  </p>
-                  <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-400">
-                    Connect <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </a>
-              )}
-
-              {socials.x && (
-                <a
-                  href={socials.x}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group rounded-xl border border-brand-border bg-brand-surface/50 p-6 transition-all hover:-translate-y-1 hover:border-brand-text/30 hover:shadow-lg hover:shadow-brand-text/5"
-                >
-                  <div className="mb-4 inline-flex rounded-lg bg-brand-text/10 p-2.5">
-                    <Image src={ICONS.social.x} alt="" width={20} height={20} className="h-5 w-5" />
-                  </div>
-                  <h3 className="font-semibold">X (Twitter)</h3>
-                  <p className="mt-1 text-sm text-brand-muted">
-                    Follow for tech threads, event live-tweets, and community updates.
-                  </p>
-                  <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-text">
-                    Follow us <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </a>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* How it works */}
-        <section className="py-16 sm:py-24">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h2 className="text-2xl font-bold">How it works</h2>
-            <div className="mt-8 grid gap-6 sm:grid-cols-3">
-              {[
-                {
-                  step: "01",
-                  icon: Users,
-                  title: "Join",
-                  desc: "Hop into our WhatsApp group or follow us on socials.",
-                },
-                {
-                  step: "02",
-                  icon: Heart,
-                  title: "Participate",
-                  desc: "Attend events, join project teams, or propose your own ideas.",
-                },
-                {
-                  step: "03",
-                  icon: ArrowRight,
-                  title: "Grow",
-                  desc: "Build your skills, portfolio, and network — all while in college.",
-                },
-              ].map((item) => (
-                <div key={item.step} className="rounded-xl border border-brand-border bg-brand-surface/50 p-6">
-                  <span className="text-xs font-bold text-brand-cyan">{item.step}</span>
-                  <div className="mt-3 mb-3 inline-flex rounded-lg bg-brand-cyan/10 p-2">
-                    <item.icon className="h-5 w-5 text-brand-cyan" />
-                  </div>
-                  <h3 className="font-semibold">{item.title}</h3>
-                  <p className="mt-1 text-sm text-brand-muted">{item.desc}</p>
-                </div>
-              ))}
+                return (
+                  <a
+                    key={channel.key}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex items-center justify-between rounded-xl border border-brand-border bg-brand-surface/40 p-5 transition-colors hover:border-brand-cyan/30"
+                  >
+                    <span className="flex items-center gap-4">
+                      <Image
+                        src={channel.icon}
+                        alt=""
+                        width={22}
+                        height={22}
+                        className="h-[22px] w-[22px]"
+                      />
+                      <span>
+                        <span className="block font-semibold">{channel.label}</span>
+                        <span className="mt-1 block text-sm text-brand-muted">
+                          {channel.description}
+                        </span>
+                      </span>
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 text-brand-muted transition-colors group-hover:text-brand-cyan" />
+                  </a>
+                );
+              })}
             </div>
           </div>
         </section>
