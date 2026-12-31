@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { Plus, FolderKanban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,13 +10,14 @@ import {
 } from "@/components/ui/table";
 
 export default async function ProjectsPage() {
-  await requireAdmin();
+  const session = await requirePermission("projects.view");
   const supabase = await createServerSupabaseClient();
 
-  const { data: projects } = await supabase
+  const { data: projects, error } = await supabase
     .from("projects")
     .select("id, title, slug, status, featured, technologies")
     .order("created_at", { ascending: false });
+  if (error) throw new Error(`Could not load projects: ${error.message}`);
 
   return (
     <div>
@@ -25,12 +26,12 @@ export default async function ProjectsPage() {
           <h1 className="text-lg font-bold text-brand-text">Projects</h1>
           <p className="text-sm text-brand-muted">Manage community and open-source projects</p>
         </div>
-        <Button asChild>
+        {session.permissions.includes("projects.create") && <Button asChild>
           <Link href="/projects/new">
             <Plus className="h-4 w-4" />
             New Project
           </Link>
-        </Button>
+        </Button>}
       </div>
 
       {!projects || projects.length === 0 ? (
@@ -38,12 +39,12 @@ export default async function ProjectsPage() {
           <CardContent className="py-12 text-center">
             <FolderKanban className="mx-auto h-8 w-8 text-brand-muted" />
             <p className="mt-3 text-sm text-brand-muted">No projects yet.</p>
-            <Button variant="link" asChild className="mt-2">
+            {session.permissions.includes("projects.create") && <Button variant="link" asChild className="mt-2">
               <Link href="/projects/new">
                 <Plus className="h-3.5 w-3.5" />
                 Create your first project
               </Link>
-            </Button>
+            </Button>}
           </CardContent>
         </Card>
       ) : (
@@ -81,9 +82,9 @@ export default async function ProjectsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" asChild>
+                    {session.permissions.includes("projects.update") && <Button variant="ghost" size="sm" asChild>
                       <Link href={`/projects/${project.id}/edit`}>Edit</Link>
-                    </Button>
+                    </Button>}
                   </TableCell>
                 </TableRow>
               ))}

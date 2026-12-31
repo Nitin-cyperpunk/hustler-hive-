@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { Plus, Award, LayoutTemplate, FileStack } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/card";
 
 export default async function CertificatesPage() {
-  await requireAdmin("operations");
+  const session = await requirePermission("certificates.view");
   const supabase = await createServerSupabaseClient();
 
   const [templatesRes, batchesRes, certsRes] = await Promise.all([
@@ -77,18 +77,18 @@ export default async function CertificatesPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" asChild>
+          {session.role === "super_admin" && <Button variant="outline" asChild>
             <Link href="/certificates/templates">
               <LayoutTemplate className="h-4 w-4" />
               Templates
             </Link>
-          </Button>
-          <Button asChild>
+          </Button>}
+          {session.permissions.includes("certificates.issue") && <Button asChild>
             <Link href="/certificates/issue">
               <Plus className="h-4 w-4" />
               Issue Certificates
             </Link>
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -164,12 +164,12 @@ export default async function CertificatesPage() {
               issue certificates.
             </CardDescription>
             <div className="mt-4 flex justify-center gap-2">
-              <Button variant="outline" size="sm" asChild>
+              {session.role === "super_admin" && <Button variant="outline" size="sm" asChild>
                 <Link href="/certificates/templates/new">
                   <LayoutTemplate className="h-3.5 w-3.5" />
                   Create Template
                 </Link>
-              </Button>
+              </Button>}
             </div>
           </CardContent>
         </Card>

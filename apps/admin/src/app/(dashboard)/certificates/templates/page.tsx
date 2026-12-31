@@ -15,13 +15,14 @@ import {
 } from "@/components/ui/table";
 
 export default async function TemplatesPage() {
-  await requireAdmin("operations");
+  const session = await requireAdmin("operations");
   const supabase = await createServerSupabaseClient();
 
-  const { data: templates } = await supabase
+  const { data: templates, error } = await supabase
     .from("certificate_templates")
     .select("id, name, description, status, canvas_width, canvas_height, created_at")
     .order("created_at", { ascending: false });
+  if (error) throw new Error(`Could not load certificate templates: ${error.message}`);
 
   return (
     <div>
@@ -34,12 +35,12 @@ export default async function TemplatesPage() {
             Design and manage certificate layouts
           </p>
         </div>
-        <Button asChild>
+        {session.role === "super_admin" && <Button asChild>
           <Link href="/certificates/templates/new">
             <Plus className="h-4 w-4" />
             New Template
           </Link>
-        </Button>
+        </Button>}
       </div>
 
       {!templates || templates.length === 0 ? (
@@ -49,12 +50,12 @@ export default async function TemplatesPage() {
             <p className="mt-3 text-sm text-brand-muted">
               No templates yet.
             </p>
-            <Button variant="link" asChild className="mt-2">
+            {session.role === "super_admin" && <Button variant="link" asChild className="mt-2">
               <Link href="/certificates/templates/new">
                 <Plus className="h-3.5 w-3.5" />
                 Create your first template
               </Link>
-            </Button>
+            </Button>}
           </CardContent>
         </Card>
       ) : (
@@ -98,13 +99,13 @@ export default async function TemplatesPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" asChild>
+                    {session.role === "super_admin" && <Button variant="ghost" size="sm" asChild>
                       <Link
                         href={`/certificates/templates/${template.id}/edit`}
                       >
                         Edit
                       </Link>
-                    </Button>
+                    </Button>}
                   </TableCell>
                 </TableRow>
               ))}

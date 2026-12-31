@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { Plus, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,13 +10,14 @@ import {
 } from "@/components/ui/table";
 
 export default async function EventsPage() {
-  await requireAdmin();
+  const session = await requirePermission("events.view");
   const supabase = await createServerSupabaseClient();
 
-  const { data: events } = await supabase
+  const { data: events, error } = await supabase
     .from("events")
     .select("id, title, slug, starts_at, location_name, status, featured")
     .order("starts_at", { ascending: false });
+  if (error) throw new Error(`Could not load events: ${error.message}`);
 
   return (
     <div>
@@ -25,12 +26,12 @@ export default async function EventsPage() {
           <h1 className="text-lg font-bold text-brand-text">Events</h1>
           <p className="text-sm text-brand-muted">Manage community events, meetups, and workshops</p>
         </div>
-        <Button asChild>
+        {session.permissions.includes("events.create") && <Button asChild>
           <Link href="/events/new">
             <Plus className="h-4 w-4" />
             New Event
           </Link>
-        </Button>
+        </Button>}
       </div>
 
       {!events || events.length === 0 ? (
@@ -38,12 +39,12 @@ export default async function EventsPage() {
           <CardContent className="py-12 text-center">
             <Calendar className="mx-auto h-8 w-8 text-brand-muted" />
             <p className="mt-3 text-sm text-brand-muted">No events yet.</p>
-            <Button variant="link" asChild className="mt-2">
+            {session.permissions.includes("events.create") && <Button variant="link" asChild className="mt-2">
               <Link href="/events/new">
                 <Plus className="h-3.5 w-3.5" />
                 Create your first event
               </Link>
-            </Button>
+            </Button>}
           </CardContent>
         </Card>
       ) : (
@@ -83,9 +84,9 @@ export default async function EventsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" asChild>
+                    {session.permissions.includes("events.update") && <Button variant="ghost" size="sm" asChild>
                       <Link href={`/events/${event.id}/edit`}>Edit</Link>
-                    </Button>
+                    </Button>}
                   </TableCell>
                 </TableRow>
               ))}

@@ -31,11 +31,14 @@ export default async function DashboardPage() {
   const hasBudgets = session.permissions.includes("budgets.view");
   const hasSocial = session.permissions.includes("social.view");
   const hasCerts = session.permissions.includes("certificates.view");
+  const hasEvents = session.permissions.includes("events.view");
+  const hasProjects = session.permissions.includes("projects.view");
+  const hasGallery = session.permissions.includes("gallery.view");
 
   const [eventsRes, projectsRes, galleryRes] = await Promise.all([
-    supabase.from("events").select("id, status, starts_at", { count: "exact" }),
-    supabase.from("projects").select("id, status", { count: "exact" }),
-    supabase.from("gallery_images").select("id, status", { count: "exact" }),
+    hasEvents ? supabase.from("events").select("id, status, starts_at", { count: "exact" }) : Promise.resolve({ data: [], error: null }),
+    hasProjects ? supabase.from("projects").select("id, status", { count: "exact" }) : Promise.resolve({ data: [], error: null }),
+    hasGallery ? supabase.from("gallery_images").select("id, status", { count: "exact" }) : Promise.resolve({ data: [], error: null }),
   ]);
 
   const events = eventsRes.data ?? [];
@@ -113,12 +116,15 @@ export default async function DashboardPage() {
   }
 
   type Stat = { label: string; value: number | string; icon: typeof Calendar; color: string; href?: string };
-  const stats: Stat[] = [
-    { label: "Upcoming Events", value: upcomingEvents, icon: Calendar, color: "text-brand-cyan", href: "/events" },
-    { label: "Published Events", value: publishedEvents, icon: TrendingUp, color: "text-brand-success", href: "/events" },
-    { label: "Projects", value: publishedProjects, icon: FolderKanban, color: "text-brand-cyan", href: "/projects" },
-    { label: "Gallery", value: publishedGallery, icon: Images, color: "text-purple-400", href: "/gallery" },
-  ];
+  const stats: Stat[] = [];
+  if (hasEvents) {
+    stats.push(
+      { label: "Upcoming Events", value: upcomingEvents, icon: Calendar, color: "text-brand-cyan", href: "/events" },
+      { label: "Published Events", value: publishedEvents, icon: TrendingUp, color: "text-brand-success", href: "/events" },
+    );
+  }
+  if (hasProjects) stats.push({ label: "Projects", value: publishedProjects, icon: FolderKanban, color: "text-brand-cyan", href: "/projects" });
+  if (hasGallery) stats.push({ label: "Gallery", value: publishedGallery, icon: Images, color: "text-purple-400", href: "/gallery" });
 
   if (hasTasks) {
     stats.push({ label: "My Active Tasks", value: myTaskCount, icon: CheckSquare, color: "text-blue-400", href: "/tasks" });

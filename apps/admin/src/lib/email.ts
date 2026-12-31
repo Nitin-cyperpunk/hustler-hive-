@@ -16,8 +16,13 @@ export function getResendClient(): Resend {
   return resendClient;
 }
 
-export const EMAIL_FROM =
-  process.env.EMAIL_FROM ?? "Hustlers Hive <onboarding@resend.dev>";
+function getEmailFrom(): string {
+  const sender = process.env.EMAIL_FROM?.trim();
+  if (!sender) {
+    throw new Error("Missing EMAIL_FROM. Set it to a sender address on a domain verified in Resend.");
+  }
+  return sender;
+}
 
 export interface SendEmailOptions {
   to: string | string[];
@@ -30,7 +35,7 @@ export async function sendEmail({ to, subject, react, replyTo }: SendEmailOption
   const resend = getResendClient();
 
   const { data, error } = await resend.emails.send({
-    from: EMAIL_FROM,
+    from: getEmailFrom(),
     to: Array.isArray(to) ? to : [to],
     subject,
     react,

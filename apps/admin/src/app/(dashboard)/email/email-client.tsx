@@ -9,9 +9,11 @@ import {
   Loader2,
   Search,
   X,
+  Eye,
+  Clock3,
 } from "lucide-react";
 import { toast } from "sonner";
-import { sendCustomEmail, sendAnnouncementToAll, sendEventReminder } from "./actions";
+import { sendCustomEmail, sendAnnouncementToAll, sendEventReminder, sendTestEmail } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,6 +21,8 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -52,12 +56,27 @@ interface Event {
   location_name: string | null;
 }
 
+interface EmailHistoryEntry {
+  id: string;
+  createdAt: string;
+  subject: string;
+  recipient: string;
+  category: string;
+  status: "accepted" | "failed";
+  messageId: string | null;
+  failureReason: string | null;
+}
+
 export function EmailClient({
   members,
   events,
+  history,
+  canSendManual,
 }: {
   members: Member[];
   events: Event[];
+  history: EmailHistoryEntry[];
+  canSendManual: boolean;
 }) {
   return (
     <div>
@@ -82,10 +101,14 @@ export function EmailClient({
             <CalendarCheck className="h-4 w-4" />
             <span className="hidden sm:inline">Event Reminder</span>
           </TabsTrigger>
+          <TabsTrigger value="history" className="flex-1 gap-2">
+            <Clock3 className="h-4 w-4" />
+            <span className="hidden sm:inline">History</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="compose">
-          <ComposeTab members={members} />
+          <ComposeTab members={members} canSendManual={canSendManual} />
         </TabsContent>
         <TabsContent value="announcement">
           <AnnouncementTab memberCount={members.length} />
@@ -93,6 +116,7 @@ export function EmailClient({
         <TabsContent value="event-reminder">
           <EventReminderTab members={members} events={events} />
         </TabsContent>
+        <TabsContent value="history"><EmailHistory entries={history} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -108,16 +132,23 @@ function RecipientSelector({
   members: Member[];
   selectedIds: string[];
   onToggle: (userId: string) => void;
-  onSelectAll: () => void;
+  onSelectAll: (userIds: string[]) => void;
   onClearAll: () => void;
 }) {
   const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [departmentFilter, setDepartmentFilter] = useState("all");
 
   const filtered = members.filter(
     (m) =>
       m.name.toLowerCase().includes(search.toLowerCase()) ||
-      m.role.toLowerCase().includes(search.toLowerCase())
+      m.role.toLowerCase().includes(search.toLowerCase()) ||
+      (m.department ?? "").toLowerCase().includes(search.toLowerCase())
   );
+  const filteredByRole = filtered.filter((member) => roleFilter === "all" || member.role === roleFilter);
+  const visibleMembers = filteredByRole.filter((member) => departmentFilter === "all" || member.department === departmentFilter);
+  const roles = [...new Set(members.map((member) => member.role))].sort();
+  const departments = [...new Set(members.map((member) => member.department).filter((value): value is string => !!value))].sort();
 
   return (
     <Card>
@@ -125,7 +156,7 @@ function RecipientSelector({
         <div className="mb-3 flex items-center justify-between">
           <Label>Recipients ({selectedIds.length} selected)</Label>
           <div className="flex gap-2">
-            <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onSelectAll}>
+            <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => onSelectAll(visibleMembers.map((member) => member.userId))}>
               Select all
             </Button>
             <Button variant="link" size="sm" className="h-auto p-0 text-xs text-brand-muted" onClick={onClearAll}>
@@ -144,8 +175,19 @@ function RecipientSelector({
           />
         </div>
 
+        <div className="mb-3 grid gap-2 sm:grid-cols-2">
+          <Select value={roleFilter} onValueChange={setRoleFilter}>
+            <SelectTrigger aria-label="Filter by role"><SelectValue placeholder="All roles" /></SelectTrigger>
+            <SelectContent><SelectItem value="all">All roles</SelectItem>{roles.map((role) => <SelectItem key={role} value={role}>{role.replace(/_/g, " ")}</SelectItem>)}</SelectContent>
+          </Select>
+          <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
+            <SelectTrigger aria-label="Filter by department"><SelectValue placeholder="All departments" /></SelectTrigger>
+            <SelectContent><SelectItem value="all">All departments</SelectItem>{departments.map((department) => <SelectItem key={department} value={department}>{department.replace(/_/g, " ")}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+
         <div className="max-h-48 space-y-1 overflow-y-auto">
-          {filtered.map((m) => (
+          {visibleMembers.map((m) => (
             <label
               key={m.userId}
               className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 transition-colors hover:bg-brand-bg"
@@ -160,7 +202,7 @@ function RecipientSelector({
               </Badge>
             </label>
           ))}
-          {filtered.length === 0 && (
+          {visibleMembers.length === 0 && (
             <p className="py-4 text-center text-sm text-brand-muted">
               No members found
             </p>
@@ -196,13 +238,15 @@ function RecipientSelector({
 }
 
 // ─── Compose Tab ───────────────────────────────────────────────
-function ComposeTab({ members }: { members: Member[] }) {
+function ComposeTab({ members, canSendManual }: { members: Member[]; canSendManual: boolean }) {
   const [isPending, startTransition] = useTransition();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [ctaLabel, setCtaLabel] = useState("");
   const [ctaUrl, setCtaUrl] = useState("");
+  const [manualRecipients, setManualRecipients] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   function toggleMember(userId: string) {
     setSelectedIds((prev) =>
@@ -213,9 +257,11 @@ function ComposeTab({ members }: { members: Member[] }) {
   }
 
   function handleSend() {
+    const manualEmails = manualRecipients.split(/[\s,;]+/).map((email) => email.trim()).filter(Boolean);
     startTransition(async () => {
       const res = await sendCustomEmail({
         to: selectedIds,
+        manualRecipients: manualEmails,
         subject,
         body,
         ctaLabel: ctaLabel || undefined,
@@ -224,9 +270,8 @@ function ComposeTab({ members }: { members: Member[] }) {
       if (res.error) {
         toast.error(res.error);
       } else {
-        toast.success(
-          `Sent to ${res.sent} recipient${res.sent !== 1 ? "s" : ""}${res.failed ? `, ${res.failed} failed` : ""}`
-        );
+        if (res.failed) toast.warning(`Resend accepted ${res.sent} email${res.sent !== 1 ? "s" : ""}; ${res.failed} failed. See History for details.`);
+        else toast.success(`Resend accepted ${res.sent} email${res.sent !== 1 ? "s" : ""}. Delivery is not confirmed until the provider reports it.`);
         setSubject("");
         setBody("");
         setCtaLabel("");
@@ -236,15 +281,29 @@ function ComposeTab({ members }: { members: Member[] }) {
     });
   }
 
+  function handleTestSend() {
+    startTransition(async () => {
+      const result = await sendTestEmail({ subject, body });
+      if (result.error) toast.error(result.error);
+      else toast.success("Resend accepted the test email to your signed-in address.");
+    });
+  }
+
   return (
     <div className="space-y-6">
       <RecipientSelector
         members={members}
         selectedIds={selectedIds}
         onToggle={toggleMember}
-        onSelectAll={() => setSelectedIds(members.map((m) => m.userId))}
+        onSelectAll={(ids) => setSelectedIds(ids)}
         onClearAll={() => setSelectedIds([])}
       />
+
+      {canSendManual && <div className="space-y-2">
+        <Label htmlFor="manual-email-recipients">Additional email addresses (Super Admin)</Label>
+        <Textarea id="manual-email-recipients" value={manualRecipients} onChange={(event) => setManualRecipients(event.target.value)} placeholder="name@example.com, another@example.com" rows={2} />
+        <p className="text-xs text-brand-muted">Separate addresses with commas, spaces, or new lines. A maximum of 100 recipients applies across selected members and addresses.</p>
+      </div>}
 
       <div className="space-y-2">
         <Label htmlFor="compose-subject">Subject</Label>
@@ -299,17 +358,23 @@ function ComposeTab({ members }: { members: Member[] }) {
         </div>
       </div>
 
-      <Button
-        onClick={handleSend}
-        disabled={isPending || !selectedIds.length || !subject.trim() || !body.trim()}
-      >
-        {isPending ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Send className="h-4 w-4" />
-        )}
-        {isPending ? "Sending..." : "Send Email"}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" type="button" onClick={() => setPreviewOpen(true)} disabled={!subject.trim() || !body.trim()}><Eye className="h-4 w-4" />Preview</Button>
+        <Button variant="outline" type="button" onClick={handleTestSend} disabled={isPending || !subject.trim() || !body.trim()}>{isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Send test to me</Button>
+        <Button type="button" onClick={handleSend} disabled={isPending || (!selectedIds.length && !manualRecipients.trim()) || !subject.trim() || !body.trim()}>
+          {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          {isPending ? "Sending..." : "Send Email"}
+        </Button>
+      </div>
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{subject || "Email preview"}</DialogTitle><DialogDescription>This preview shows the content that will be sent.</DialogDescription></DialogHeader>
+          <div className="max-h-[55vh] space-y-3 overflow-y-auto rounded-lg border border-brand-border bg-brand-bg p-4 text-sm text-brand-text">
+            {body.split("\n").filter((line) => line.trim()).map((line, index) => <p key={index}>{line}</p>)}
+            {ctaLabel && ctaUrl && <p className="font-medium text-brand-cyan">{ctaLabel} — {ctaUrl}</p>}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -328,7 +393,8 @@ function AnnouncementTab({ memberCount }: { memberCount: number }) {
       if (res.error) {
         toast.error(res.error);
       } else {
-        toast.success(`Announcement sent to ${res.sent} of ${res.total} members`);
+        if (res.failed) toast.warning(`Resend accepted ${res.sent} of ${res.total}; ${res.failed} failed. See History for details.`);
+        else toast.success(`Resend accepted the announcement for ${res.sent} members. Delivery is not confirmed until the provider reports it.`);
         setSubject("");
         setBody("");
       }
@@ -432,7 +498,8 @@ function EventReminderTab({
       if (res.error) {
         toast.error(res.error);
       } else {
-        toast.success(`Reminder sent to ${res.sent} of ${res.total} recipients`);
+        if (res.failed) toast.warning(`Resend accepted ${res.sent} of ${res.total}; ${res.failed} failed. See History for details.`);
+        else toast.success(`Resend accepted the reminder for ${res.sent} recipients. Delivery is not confirmed until the provider reports it.`);
         setSelectedIds([]);
       }
     });
@@ -486,7 +553,7 @@ function EventReminderTab({
         members={members}
         selectedIds={selectedIds}
         onToggle={toggleMember}
-        onSelectAll={() => setSelectedIds(members.map((m) => m.userId))}
+        onSelectAll={(ids) => setSelectedIds(ids)}
         onClearAll={() => setSelectedIds([])}
       />
 
@@ -503,4 +570,23 @@ function EventReminderTab({
       </Button>
     </div>
   );
+}
+
+function EmailHistory({ entries }: { entries: EmailHistoryEntry[] }) {
+  if (entries.length === 0) {
+    return <Card><CardContent className="py-10 text-center text-sm text-brand-muted">No individual email attempts are recorded yet.</CardContent></Card>;
+  }
+
+  return <Card className="overflow-hidden"><div className="overflow-x-auto">
+    <Table>
+      <TableHeader><TableRow><TableHead>Subject</TableHead><TableHead>Recipient</TableHead><TableHead>Type</TableHead><TableHead>Status</TableHead><TableHead>Time</TableHead></TableRow></TableHeader>
+      <TableBody>{entries.map((entry) => <TableRow key={entry.id}>
+        <TableCell className="min-w-48 font-medium text-brand-text">{entry.subject}{entry.failureReason && <p className="mt-1 max-w-xs text-xs font-normal text-brand-error">{entry.failureReason}</p>}{entry.messageId && <p className="mt-1 max-w-xs truncate text-[11px] text-brand-muted">Resend ID: {entry.messageId}</p>}</TableCell>
+        <TableCell className="min-w-48 text-sm text-brand-muted">{entry.recipient}</TableCell>
+        <TableCell className="text-sm capitalize text-brand-muted">{entry.category.replace(/_/g, " ")}</TableCell>
+        <TableCell><Badge variant={entry.status === "accepted" ? "secondary" : "destructive"}>{entry.status === "accepted" ? "Accepted by Resend" : "Failed"}</Badge></TableCell>
+        <TableCell className="whitespace-nowrap text-xs text-brand-muted">{new Date(entry.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</TableCell>
+      </TableRow>)}</TableBody>
+    </Table>
+  </div></Card>;
 }
