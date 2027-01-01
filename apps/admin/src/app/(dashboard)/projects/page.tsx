@@ -5,19 +5,37 @@ import { Plus, FolderKanban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { TablePagination } from "@/components/table-pagination";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 
-export default async function ProjectsPage() {
+export default async function ProjectsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requirePermission("projects.view");
   const supabase = await createServerSupabaseClient();
+  const params = await searchParams;
+  const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page) || 1;
+  const requestedSize = Number(Array.isArray(params.pageSize) ? params.pageSize[0] : params.pageSize) || 25;
+  const pageSize = [10, 25, 50, 100].includes(requestedSize) ? requestedSize : 25;
+  const page = Math.max(1, requestedPage);
 
-  const { data: projects, error } = await supabase
+  const { data: projects, error, count } = await supabase
     .from("projects")
-    .select("id, title, slug, status, featured, technologies")
-    .order("created_at", { ascending: false });
+    .select("id, title, slug, status, featured, technologies", { count: "exact" })
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range((page - 1) * pageSize, page * pageSize - 1);
   if (error) throw new Error(`Could not load projects: ${error.message}`);
+  const total = count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  let visibleProjects = projects;
+  if (safePage !== page) {
+    const corrected = await supabase.from("projects").select("id, title, slug, status, featured, technologies")
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range((safePage - 1) * pageSize, safePage * pageSize - 1);
+    if (corrected.error) throw new Error(`Could not load projects: ${corrected.error.message}`);
+    visibleProjects = corrected.data;
+  }
 
   return (
     <div>
@@ -34,7 +52,7 @@ export default async function ProjectsPage() {
         </Button>}
       </div>
 
-      {!projects || projects.length === 0 ? (
+      {!visibleProjects || visibleProjects.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
             <FolderKanban className="mx-auto h-8 w-8 text-brand-muted" />
@@ -59,7 +77,7 @@ export default async function ProjectsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {projects.map((project) => (
+              {visibleProjects.map((project) => (
                 <TableRow key={project.id}>
                   <TableCell>
                     <div className="font-medium text-brand-text">{project.title}</div>
@@ -90,6 +108,7 @@ export default async function ProjectsPage() {
               ))}
             </TableBody>
           </Table>
+          <TablePagination basePath="/projects" page={safePage} pageSize={pageSize} total={total} />
         </Card>
       )}
     </div>

@@ -11,6 +11,7 @@ import {
   X,
   Eye,
   Clock3,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { sendCustomEmail, sendAnnouncementToAll, sendEventReminder, sendTestEmail } from "./actions";
@@ -18,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -31,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TablePagination } from "@/components/table-pagination";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,6 +47,7 @@ import {
 interface Member {
   userId: string;
   name: string;
+  email: string;
   role: string;
   department: string | null;
 }
@@ -71,11 +74,13 @@ export function EmailClient({
   members,
   events,
   history,
+  historyPagination,
   canSendManual,
 }: {
   members: Member[];
   events: Event[];
   history: EmailHistoryEntry[];
+  historyPagination: { page: number; pageSize: number; total: number };
   canSendManual: boolean;
 }) {
   return (
@@ -116,7 +121,7 @@ export function EmailClient({
         <TabsContent value="event-reminder">
           <EventReminderTab members={members} events={events} />
         </TabsContent>
-        <TabsContent value="history"><EmailHistory entries={history} /></TabsContent>
+        <TabsContent value="history"><EmailHistory entries={history} pagination={historyPagination} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -142,6 +147,7 @@ function RecipientSelector({
   const filtered = members.filter(
     (m) =>
       m.name.toLowerCase().includes(search.toLowerCase()) ||
+      m.email.toLowerCase().includes(search.toLowerCase()) ||
       m.role.toLowerCase().includes(search.toLowerCase()) ||
       (m.department ?? "").toLowerCase().includes(search.toLowerCase())
   );
@@ -154,7 +160,7 @@ function RecipientSelector({
     <Card>
       <CardContent className="pt-4">
         <div className="mb-3 flex items-center justify-between">
-          <Label>Recipients ({selectedIds.length} selected)</Label>
+          <Label>Select Team Members ({selectedIds.length} selected)</Label>
           <div className="flex gap-2">
             <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => onSelectAll(visibleMembers.map((member) => member.userId))}>
               Select all
@@ -186,28 +192,44 @@ function RecipientSelector({
           </Select>
         </div>
 
-        <div className="max-h-48 space-y-1 overflow-y-auto">
-          {visibleMembers.map((m) => (
-            <label
-              key={m.userId}
-              className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 transition-colors hover:bg-brand-bg"
-            >
-              <Checkbox
-                checked={selectedIds.includes(m.userId)}
-                onCheckedChange={() => onToggle(m.userId)}
-              />
-              <span className="flex-1 text-sm text-brand-text">{m.name}</span>
-              <Badge variant="outline" className="text-[11px]">
-                {m.role.replace(/_/g, " ")}
-              </Badge>
-            </label>
-          ))}
-          {visibleMembers.length === 0 && (
-            <p className="py-4 text-center text-sm text-brand-muted">
-              No members found
-            </p>
-          )}
-        </div>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" className="w-full justify-between">
+              {selectedIds.length ? `${selectedIds.length} team member${selectedIds.length === 1 ? "" : "s"} selected` : "Choose team members"}
+              <ChevronDown className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-[min(22rem,calc(100vw-2rem))] p-2">
+            <DropdownMenuLabel className="px-2">Active team members</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <Input
+              aria-label="Search team members by name or email"
+              placeholder="Search name or email…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => event.stopPropagation()}
+              className="mb-2 h-8"
+            />
+            <div className="max-h-60 overflow-y-auto">
+              {visibleMembers.map((m) => (
+                <DropdownMenuCheckboxItem
+                  key={m.userId}
+                  checked={selectedIds.includes(m.userId)}
+                  onSelect={(event) => event.preventDefault()}
+                  onCheckedChange={() => onToggle(m.userId)}
+                  className="items-start py-2"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm">{m.name}</span>
+                    <span className="block truncate text-xs text-brand-muted">{m.email}</span>
+                    <span className="block truncate text-[11px] text-brand-muted">{m.role.replace(/_/g, " ")}{m.department ? ` · ${m.department.replace(/_/g, " ")}` : ""}</span>
+                  </span>
+                </DropdownMenuCheckboxItem>
+              ))}
+              {visibleMembers.length === 0 && <p className="px-2 py-4 text-center text-sm text-brand-muted">No members found</p>}
+            </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {selectedIds.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5 border-t border-brand-border pt-3">
@@ -572,7 +594,7 @@ function EventReminderTab({
   );
 }
 
-function EmailHistory({ entries }: { entries: EmailHistoryEntry[] }) {
+function EmailHistory({ entries, pagination }: { entries: EmailHistoryEntry[]; pagination: { page: number; pageSize: number; total: number } }) {
   if (entries.length === 0) {
     return <Card><CardContent className="py-10 text-center text-sm text-brand-muted">No individual email attempts are recorded yet.</CardContent></Card>;
   }
@@ -588,5 +610,5 @@ function EmailHistory({ entries }: { entries: EmailHistoryEntry[] }) {
         <TableCell className="whitespace-nowrap text-xs text-brand-muted">{new Date(entry.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</TableCell>
       </TableRow>)}</TableBody>
     </Table>
-  </div></Card>;
+  </div><TablePagination basePath="/email" page={pagination.page} pageSize={pagination.pageSize} total={pagination.total} /></Card>;
 }

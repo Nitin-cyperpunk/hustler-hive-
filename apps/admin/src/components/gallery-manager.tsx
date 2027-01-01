@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { TablePagination } from "@/components/table-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Select,
@@ -56,12 +57,14 @@ export function GalleryManager({
   canSubmit,
   canEdit,
   canDelete,
+  pagination,
 }: {
   initialImages: GalleryImage[];
   events: { id: string; title: string }[];
   canSubmit: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  pagination: { page: number; pageSize: number; total: number };
 }) {
   const [uploading, setUploading] = useState(false);
   const [previewImage, setPreviewImage] = useState<GalleryImage | null>(null);
@@ -149,6 +152,7 @@ export function GalleryManager({
           ))}
         </div>
       )}
+      <TablePagination basePath="/gallery" page={pagination.page} pageSize={pagination.pageSize} total={pagination.total} />
 
       <Dialog open={!!previewImage} onOpenChange={(open) => { if (!open) setPreviewImage(null); }}>
         <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">

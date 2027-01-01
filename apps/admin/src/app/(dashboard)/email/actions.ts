@@ -393,12 +393,30 @@ export async function getTeamMembersForEmail() {
     nameMap[p.user_id] = p.full_name;
   }
 
-  return members.map((m) => ({
-    userId: m.user_id,
-    name: nameMap[m.user_id] ?? "Unknown",
-    role: m.role,
-    department: m.department,
-  }));
+  // Resolve only active member IDs through the server-only Auth Admin API.
+  // The service-role client and email addresses never reach the browser except
+  // for members already authorized to use the email composer.
+  const adminClient = createServiceRoleClient();
+  const emailMap = new Map<string, string>();
+  for (let index = 0; index < members.length; index += 10) {
+    const batch = await Promise.all(members.slice(index, index + 10).map(async (member) => {
+      const { data, error } = await adminClient.auth.admin.getUserById(member.user_id);
+      if (error) throw new Error(`Could not load an active member email address: ${error.message}`);
+      return { userId: member.user_id, email: data.user.email };
+    }));
+    for (const user of batch) if (user.email) emailMap.set(user.userId, user.email);
+  }
+
+  return members.flatMap((m) => {
+    const email = emailMap.get(m.user_id);
+    return email ? [{
+      userId: m.user_id,
+      name: nameMap[m.user_id] ?? "Unknown",
+      email,
+      role: m.role,
+      department: m.department,
+    }] : [];
+  });
 }
 
 export async function getEventsForReminder() {
@@ -438,17 +456,27 @@ export async function sendTestEmail(input: { subject: string; body: string }) {
   return { success: true, messageId: result.messageId };
 }
 
-export async function getEmailHistory() {
+export async function getEmailHistory(page = 1, pageSize = 25) {
   await requireAdmin("admin");
+  const safePageSize = [10, 25, 50, 100].includes(pageSize) ? pageSize : 25;
+  const safeRequestedPage = Math.max(1, Math.floor(page) || 1);
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.from("audit_logs")
+  const { data, error, count } = await supabase.from("audit_logs")
     .select("id, action, target_id, metadata, created_at")
     .in("action", ["email.sent", "email.failed"])
     .order("created_at", { ascending: false })
-    .limit(200);
-  if (error) return { error: `Could not load email history: ${error.message}`, entries: [] };
+    .order("id", { ascending: false })
+    .range((safeRequestedPage - 1) * safePageSize, safeRequestedPage * safePageSize - 1);
+  if (error) return { error: `Could not load email history: ${error.message}`, entries: [], total: 0, page: 1, pageSize: safePageSize };
+  const total = count ?? 0;
+  const safePage = Math.min(safeRequestedPage, Math.max(1, Math.ceil(total / safePageSize)));
+  const currentData = safePage === safeRequestedPage ? data : (await supabase.from("audit_logs")
+    .select("id, action, target_id, metadata, created_at")
+    .in("action", ["email.sent", "email.failed"])
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range((safePage - 1) * safePageSize, safePage * safePageSize - 1)).data;
 
-  const entries = (data ?? []).filter((row) => {
+  const entries = (currentData ?? []).filter((row) => {
     const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata) ? row.metadata as Record<string, unknown> : {};
     return typeof metadata.recipient === "string";
   }).map((row) => {
@@ -464,5 +492,5 @@ export async function getEmailHistory() {
       failureReason: typeof metadata.failure_reason === "string" ? metadata.failure_reason : null,
     };
   });
-  return { entries };
+  return { entries, total, page: safePage, pageSize: safePageSize };
 }

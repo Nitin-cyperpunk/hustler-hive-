@@ -5,19 +5,37 @@ import { Plus, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { TablePagination } from "@/components/table-pagination";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 
-export default async function EventsPage() {
+export default async function EventsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requirePermission("events.view");
   const supabase = await createServerSupabaseClient();
+  const params = await searchParams;
+  const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page) || 1;
+  const requestedSize = Number(Array.isArray(params.pageSize) ? params.pageSize[0] : params.pageSize) || 25;
+  const pageSize = [10, 25, 50, 100].includes(requestedSize) ? requestedSize : 25;
+  const page = Math.max(1, requestedPage);
 
-  const { data: events, error } = await supabase
+  const { data: events, error, count } = await supabase
     .from("events")
-    .select("id, title, slug, starts_at, location_name, status, featured")
-    .order("starts_at", { ascending: false });
+    .select("id, title, slug, starts_at, location_name, status, featured", { count: "exact" })
+    .order("starts_at", { ascending: false }).order("id", { ascending: false })
+    .range((page - 1) * pageSize, page * pageSize - 1);
   if (error) throw new Error(`Could not load events: ${error.message}`);
+  const total = count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  let normalizedEvents = events;
+  if (safePage !== page) {
+    const corrected = await supabase.from("events").select("id, title, slug, starts_at, location_name, status, featured")
+      .order("starts_at", { ascending: false }).order("id", { ascending: false })
+      .range((safePage - 1) * pageSize, safePage * pageSize - 1);
+    if (corrected.error) throw new Error(`Could not load events: ${corrected.error.message}`);
+    normalizedEvents = corrected.data;
+  }
 
   return (
     <div>
@@ -34,7 +52,7 @@ export default async function EventsPage() {
         </Button>}
       </div>
 
-      {!events || events.length === 0 ? (
+      {!normalizedEvents || normalizedEvents.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
             <Calendar className="mx-auto h-8 w-8 text-brand-muted" />
@@ -60,7 +78,7 @@ export default async function EventsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {events.map((event) => (
+              {normalizedEvents.map((event) => (
                 <TableRow key={event.id}>
                   <TableCell>
                     <div className="font-medium text-brand-text">{event.title}</div>
@@ -92,6 +110,7 @@ export default async function EventsPage() {
               ))}
             </TableBody>
           </Table>
+          <TablePagination basePath="/events" page={safePage} pageSize={pageSize} total={total} />
         </Card>
       )}
     </div>

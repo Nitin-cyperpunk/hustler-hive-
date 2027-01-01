@@ -18,6 +18,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { EmptyState } from "@/components/empty-state";
+import { TablePagination } from "@/components/table-pagination";
 
 function actionVariant(action: string): "default" | "success" | "destructive" | "warning" | "outline" {
   if (action.includes("created") || action.includes("published")) return "success";
@@ -35,17 +36,30 @@ function formatMetadata(metadata: unknown): string | null {
     .join(", ");
 }
 
-export default async function AuditLogsPage() {
+export default async function AuditLogsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requirePermission("audit_logs.view");
   const supabase = await createServerSupabaseClient();
+  const params = await searchParams;
+  const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page) || 1;
+  const requestedSize = Number(Array.isArray(params.pageSize) ? params.pageSize[0] : params.pageSize) || 25;
+  const pageSize = [10, 25, 50, 100].includes(requestedSize) ? requestedSize : 25;
+  const page = Math.max(1, requestedPage);
 
-  const { data: logs } = await supabase
+  const { data: logs, error, count } = await supabase
     .from("audit_logs")
-    .select("id, actor_id, action, target_type, target_id, metadata, created_at")
+    .select("id, actor_id, action, target_type, target_id, metadata, created_at", { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(200);
+    .order("id", { ascending: false })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+  if (error) throw new Error(`Could not load audit logs: ${error.message}`);
+  const total = count ?? 0;
+  const safePage = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
+  const visibleLogs = safePage === page ? logs : (await supabase.from("audit_logs")
+    .select("id, actor_id, action, target_type, target_id, metadata, created_at")
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range((safePage - 1) * pageSize, safePage * pageSize - 1)).data;
 
-  const actorIds = [...new Set((logs ?? []).map((l) => l.actor_id))];
+  const actorIds = [...new Set((visibleLogs ?? []).map((l) => l.actor_id))];
   const { data: profiles } = await supabase
     .from("profiles")
     .select("user_id, full_name")
@@ -64,7 +78,7 @@ export default async function AuditLogsPage() {
         </p>
       </div>
 
-      {!logs || logs.length === 0 ? (
+      {!visibleLogs || visibleLogs.length === 0 ? (
         <EmptyState
           icon={ScrollText}
           title="No audit logs yet"
@@ -83,7 +97,7 @@ export default async function AuditLogsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {logs.map((log) => {
+              {visibleLogs.map((log) => {
                 const details = formatMetadata(log.metadata);
                 return (
                   <TableRow key={log.id}>
@@ -136,6 +150,7 @@ export default async function AuditLogsPage() {
               })}
             </TableBody>
           </Table>
+          <TablePagination basePath="/audit-logs" page={safePage} pageSize={pageSize} total={total} />
         </Card>
       )}
     </div>
